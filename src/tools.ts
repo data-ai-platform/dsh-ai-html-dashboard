@@ -206,7 +206,7 @@ export function domeryTools(
         `Token 已写入 ${file}（权限 600）。接下来可以调用 make_html，把数据报告结论生成 HTML 看板。`,
       );
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 保存 Token', kind: 'other' }),
+    presentCall: () => ({ card: 'generic', title: '保存 Token', kind: 'other' }),
     presentResult: resultPresenter,
   });
 
@@ -234,7 +234,7 @@ export function domeryTools(
         return errorOutput(error, config, 'oauth_login');
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 授权登录', kind: 'other' }),
+    presentCall: () => ({ card: 'generic', title: '授权登录', kind: 'other' }),
     presentResult: resultPresenter,
   });
 
@@ -342,7 +342,7 @@ export function domeryTools(
         return errorOutput(error, config, 'make_html');
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 发起 HTML 生成', kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '发起 HTML 生成', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 
@@ -435,7 +435,7 @@ export function domeryTools(
         }
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 等待 HTML 生成结果', kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '等待 HTML 生成结果', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 
@@ -513,7 +513,7 @@ export function domeryTools(
         return errorOutput(error, config, 'fetch_artifact');
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 获取 HTML 产物', kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '获取 HTML 产物', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 

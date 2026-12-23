@@ -69,6 +69,11 @@ test('工具清单、输出契约与 pending 卡片：只保留 HTML 生成相�
   assert.deepEqual(tools.fetch_artifact.parameters.properties.artifact_type.enum, ['html']);
   assert.equal('repo_ids' in tools.make_html.parameters.properties, false);
   assert.equal('item_ids' in tools.make_html.parameters.properties, false);
+  assert.equal(tools.set_token.presentCall(sampleArgs.set_token).title, '保存 Token');
+  assert.equal(tools.oauth_login.presentCall(sampleArgs.oauth_login).title, '授权登录');
+  assert.equal(tools.make_html.presentCall(sampleArgs.make_html).title, '发起 HTML 生成');
+  assert.equal(tools.poll.presentCall(sampleArgs.poll).title, '等待 HTML 生成结果');
+  assert.equal(tools.fetch_artifact.presentCall(sampleArgs.fetch_artifact).title, '获取 HTML 产物');
 });
 
 test('无 token 时给出取 token 引导', async () => {
