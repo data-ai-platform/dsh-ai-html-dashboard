@@ -4,6 +4,7 @@ import { Config, type DomeryConfig } from './config.ts';
 import { createDomeryTokenVerifier } from './account.ts';
 import { createDomeryOAuth } from './oauth.ts';
 import { handleDomeryOAuthApi } from './oauth-api.ts';
+import { handleDomeryArtifactsApi } from './artifacts-store.ts';
 import {
   handleDomeryArtifactHtml,
 } from './artifact-preview.ts';
@@ -190,7 +191,7 @@ export function apply(ctx: Context, config: DomeryConfig): void {
         return () => { void dispose(); };
       }, 'ai-html-dashboard.oauth-api');
 
-     scoped.effect(() => {
+      scoped.effect(() => {
         const dispose = scoped.connection.fetch.register({
           path: '/api/ai-html-dashboard/artifact/html',
           methods: ['GET'],
@@ -199,6 +200,17 @@ export function apply(ctx: Context, config: DomeryConfig): void {
         });
         return () => { void dispose(); };
       }, 'ai-html-dashboard.artifact-html');
+
+      scoped.effect(() => {
+        const dispose = scoped.connection.fetch.register({
+          path: '/api/ai-html-dashboard/artifacts',
+          methods: ['GET', 'DELETE'],
+          requestBody: 'buffered',
+          // 左侧「HTML 看板」面板读取/移除已生成的产物记录。
+          fetch: (request) => handleDomeryArtifactsApi(config.tokenFile, request),
+        });
+        return () => { void dispose(); };
+      }, 'ai-html-dashboard.artifacts-api');
     });
   }
 }

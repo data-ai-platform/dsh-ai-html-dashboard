@@ -124,4 +124,22 @@ test('客户端只注册 HTML 生成相关工具视图，不再有知识库列�
     '侧边栏 tab kind 必须与旧插件 domery-artifact-preview 区分',
   );
   assert.equal(source.includes("'domery-artifact-preview'"), false);
+  assert.match(source, /const PANEL_ID = 'ai-html-dashboard'/, '左侧面板 id 必须独立');
+  assert.match(source, /name: 'main', key: PANEL_ID/, '必须注册左侧面板对应的主面板');
+  assert.match(source, /name: 'sidebar\.panellist',[\s\S]*?id: PANEL_ID/, '必须注册左侧栏入口');
+  assert.match(source, /function ArtifactsPanelIcon[\s\S]*?<svg[\s\S]*?<\/svg>/, '左侧栏入口必须有图标');
+});
+
+test('国际化字典包含左侧 HTML 看板面板的文案', () => {
+  for (const locale of ['zh', 'en']) {
+    const messages = readJson(`locale/${locale}.json`).messages;
+    for (const key of [
+      'panelLabel', 'artifactsPageTitle', 'artifactsPageHint', 'artifactsRefresh',
+      'artifactsLoading', 'artifactsEmpty', 'artifactsLoadError', 'artifactsRemove', 'artifactsCount',
+    ]) {
+      assert.equal(typeof messages[key], 'string', `${locale}.${key}`);
+      assert.ok(messages[key].length > 0, `${locale}.${key}`);
+    }
+  }
+  assert.equal(readJson('locale/zh.json').messages.panelLabel, 'HTML 看板');
 });

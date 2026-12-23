@@ -202,6 +202,7 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/oauth/login'));
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/locale'));
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/artifact/html'));
+  assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/artifacts'));
   assert.equal(
     state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/artifact/preview'),
     false,

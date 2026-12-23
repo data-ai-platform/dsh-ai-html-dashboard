@@ -70,6 +70,15 @@
     "loginPromptTitle": "Sign in to your account",
     "loginPromptBody": "This plugin needs your data platform account to turn conclusions into HTML dashboards. Use “Sign in” below; the token is saved automatically.",
     "loginLater": "Later",
-    "artifactOpenInPlatform": "View / edit"
+    "artifactOpenInPlatform": "View / edit",
+    "panelLabel": "HTML Dashboards",
+    "artifactsPageTitle": "HTML dashboard artifacts",
+    "artifactsPageHint": "HTML pages generated and located by this plugin. Click Preview to open one in the right sidebar.",
+    "artifactsRefresh": "Refresh",
+    "artifactsLoading": "Loading…",
+    "artifactsEmpty": "No HTML dashboards yet. Generate one from a conclusion in a chat and it will appear here.",
+    "artifactsLoadError": "Could not load artifacts",
+    "artifactsRemove": "Remove from list",
+    "artifactsCount": "{total} total"
   }
 }

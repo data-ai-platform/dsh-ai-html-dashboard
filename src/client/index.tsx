@@ -14,7 +14,7 @@ import zhLocale from '../../locale/zh.json';
 import enLocale from '../../locale/en.json';
 
 export const name = 'ai-html-dashboard';
-export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'locale'];
+export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'locale', 'layout'];
 
 const LOCALE_NAMESPACE = 'ai-html-dashboard';
 
@@ -1014,10 +1014,185 @@ function DomeryLoginPrompt({
   );
 }
 
+const PANEL_ID = 'ai-html-dashboard';
+
+type LayoutService = {
+  selectPanel(panelId: string | null): void;
+};
+
+type StoredArtifact = {
+  conversationId: string;
+  fileName: string;
+  sourcePath: string;
+  platformUrl: string;
+  createdAt: string;
+};
+
+type MainPanelProps = {
+  t: Translate;
+  usePanelInfo?: <T>(selector: (info: { activePanelId: string | null }) => T) => T;
+};
+
+type MainPanelSlots = {
+  inject(name: string, callback: () => () => void): () => void;
+  register(
+    options: { name: string; key: string; locale: string },
+    component: (props: MainPanelProps) => ReactNode,
+  ): () => void;
+};
+
+type SidebarPanelListSlots = {
+  inject(name: string, callback: () => () => void): () => void;
+  register(
+    options: { name: string; id: string; order?: number; label?: () => string; locale?: string },
+    component: (props: { size: number; active?: boolean }) => ReactNode,
+  ): () => void;
+};
+
+function isStoredArtifact(value: unknown): value is StoredArtifact {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.conversationId === 'string' && item.conversationId !== ''
+    && typeof item.fileName === 'string' && item.fileName !== '';
+}
+
+async function fetchStoredArtifacts(signal?: AbortSignal): Promise<StoredArtifact[]> {
+  const response = await fetch('/api/ai-html-dashboard/artifacts', { signal });
+  const payload = await response.json().catch(() => null) as { artifacts?: unknown; message?: unknown } | null;
+  if (!response.ok) {
+    throw new Error(typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`);
+  }
+  if (!Array.isArray(payload?.artifacts)) return [];
+  return payload.artifacts.filter(isStoredArtifact).map((item) => ({
+    conversationId: item.conversationId,
+    fileName: item.fileName,
+    sourcePath: typeof item.sourcePath === 'string' ? item.sourcePath : '',
+    platformUrl: typeof item.platformUrl === 'string' ? item.platformUrl : '',
+    createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
+  }));
+}
+
+async function removeStoredArtifact(item: StoredArtifact): Promise<void> {
+  const query = `conversationId=${encodeURIComponent(item.conversationId)}`
+    + `&fileName=${encodeURIComponent(item.fileName)}`;
+  const response = await fetch(`/api/ai-html-dashboard/artifacts?${query}`, { method: 'DELETE' });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { message?: unknown } | null;
+    throw new Error(typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`);
+  }
+}
+
+function formatArtifactTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return date.toLocaleString();
+  } catch {
+    return value;
+  }
+}
+
+/** 左侧「HTML 看板」面板：列出本插件生成并定位过的 HTML 产物。 */
+function ArtifactsPage({ t, usePanelInfo, onPreview }: MainPanelProps & {
+  onPreview: (target: ArtifactPreviewTarget) => void;
+}) {
+  const active = usePanelInfo ? usePanelInfo((info) => info.activePanelId === PANEL_ID) : true;
+  const [artifacts, setArtifacts] = useState<StoredArtifact[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    void fetchStoredArtifacts(controller.signal)
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        setArtifacts(list);
+        setLoading(false);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(reason instanceof Error ? reason.message : String(reason));
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [active, reload]);
+
+  async function remove(item: StoredArtifact) {
+    setError('');
+    try {
+      await removeStoredArtifact(item);
+      setArtifacts((current) => current.filter((entry) =>
+        !(entry.conversationId === item.conversationId && entry.fileName === item.fileName)));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }
+
+  return (
+    <div style={{ boxSizing: 'border-box', height: '100%', overflowY: 'auto', padding: '28px 32px', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
+      <div style={{ maxWidth: 880, margin: '0 auto' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{t('artifactsPageTitle')}</h1>
+          <button type="button" style={button} disabled={loading} onClick={() => setReload((value) => value + 1)}>
+            {loading ? t('artifactsLoading') : t('artifactsRefresh')}
+          </button>
+        </div>
+        <div style={{ ...muted, marginBottom: 14 }}>
+          {t('artifactsPageHint')}
+          {artifacts.length > 0 ? ` · ${t('artifactsCount', { total: artifacts.length })}` : ''}
+        </div>
+        {error && <div style={{ ...card, marginBottom: 10, color: 'var(--dsw-alias-state-error-primary, #dc2626)' }}>
+          {t('artifactsLoadError')}: {error}
+        </div>}
+        {!loading && !error && artifacts.length === 0 && <div style={card}>
+          <div style={muted}>{t('artifactsEmpty')}</div>
+        </div>}
+        {artifacts.map((item) => <div key={`${item.conversationId}:${item.fileName}`} style={{ ...card, marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={badge}>{t('artifactTypeHtml')}</span>
+            <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{item.fileName}</span>
+          </div>
+          {item.sourcePath && item.sourcePath !== item.fileName &&
+            <div style={{ ...mono, ...muted, marginTop: 4 }}>{item.sourcePath}</div>}
+          {item.createdAt && <div style={{ ...muted, marginTop: 4 }}>{formatArtifactTime(item.createdAt)}</div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button type="button" style={button} onClick={() => onPreview({
+              conversationId: item.conversationId,
+              artifactType: 'html',
+              fileName: item.fileName,
+            })}>{t('artifactPreview')}</button>
+            {item.platformUrl && <a style={outlineButton} href={item.platformUrl} target="_blank" rel="noreferrer">
+              {t('artifactOpenInPlatform')}
+            </a>}
+            <button type="button" style={{ ...button, marginInlineStart: 'auto' }} onClick={() => void remove(item)}>
+              {t('artifactsRemove')}
+            </button>
+          </div>
+        </div>)}
+      </div>
+    </div>
+  );
+}
+
+function ArtifactsPanelIcon({ size }: { size: number; active?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M3 9h18" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 16v-3M12 16v-5M16 16v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function apply(ctx: ClientContext): void {
   const sidebarRight = (ctx as unknown as { sidebarRight: SidebarRightService }).sidebarRight;
   const sidebarRightTabs = (ctx as unknown as { sidebarRightTabs: SidebarRightTabsService }).sidebarRightTabs;
   const locale = (ctx as unknown as { locale: LocaleService }).locale;
+  const layout = (ctx as unknown as { layout?: LayoutService }).layout;
 
   ctx.effect(
     () => locale.register(LOCALE_NAMESPACE, { zh: ZH_MESSAGES, en: EN_MESSAGES }),
@@ -1101,6 +1276,33 @@ export function apply(ctx: ClientContext): void {
   sidebarSlots.inject('sidebar.right.pane.tab.title', () => sidebarSlots.register(
     { name: 'sidebar.right.pane.tab.title', key: ARTIFACT_TAB_ID, locale: LOCALE_NAMESPACE },
     ArtifactTabTitle,
+  ));
+
+  // 左侧「HTML 看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物。
+  const previewFromPanel = (target: ArtifactPreviewTarget) => {
+    // 右侧栏只在会话主面板下显示：先回到会话，再打开预览 tab。
+    try {
+      layout?.selectPanel(null);
+    } catch {
+      // 拿不到 layout 时直接尝试打开右侧预览。
+    }
+    openPreview(target);
+  };
+  const mainSlots = ctx.slots as unknown as MainPanelSlots;
+  mainSlots.inject('main', () => mainSlots.register(
+    { name: 'main', key: PANEL_ID, locale: LOCALE_NAMESPACE },
+    (props: MainPanelProps) => <ArtifactsPage {...props} onPreview={previewFromPanel} />,
+  ));
+  const panelListSlots = ctx.slots as unknown as SidebarPanelListSlots;
+  panelListSlots.inject('sidebar.panellist', () => panelListSlots.register(
+    {
+      name: 'sidebar.panellist',
+      id: PANEL_ID,
+      order: 20,
+      locale: LOCALE_NAMESPACE,
+      label: () => boundT('panelLabel'),
+    },
+    ArtifactsPanelIcon,
   ));
 
   // 插件页的“数据平台账号”面板是本插件唯一的登录状态入口：Host 的 oauth.status()

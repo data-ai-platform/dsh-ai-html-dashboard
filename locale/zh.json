@@ -70,6 +70,15 @@
     "loginPromptTitle": "登录账号",
     "loginPromptBody": "这个插件需要登录数据平台账号才能把结论生成 HTML 看板。点下面的「登录」完成授权，token 会自动保存。",
     "loginLater": "稍后",
-    "artifactOpenInPlatform": "查看/编辑"
+    "artifactOpenInPlatform": "查看/编辑",
+    "panelLabel": "HTML 看板",
+    "artifactsPageTitle": "HTML 看板产物",
+    "artifactsPageHint": "这里列出本插件生成并定位过的 HTML 页面；点击「预览」可在右侧栏打开。",
+    "artifactsRefresh": "刷新",
+    "artifactsLoading": "正在加载…",
+    "artifactsEmpty": "还没有生成过 HTML 看板。在对话里把分析结论生成 HTML 后，产物会出现在这里。",
+    "artifactsLoadError": "加载产物列表失败",
+    "artifactsRemove": "从列表移除",
+    "artifactsCount": "{total} 个"
   }
 }

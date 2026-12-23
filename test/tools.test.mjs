@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { domeryTools } from '../src/tools.ts';
+import { artifactsFileFor, readStoredArtifacts } from '../src/artifacts-store.ts';
 
 const dir = await mkdtemp(join(tmpdir(), 'domery-dsh-test-'));
 const tokenFile = join(dir, 'token');
@@ -284,6 +285,9 @@ test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数
     assert.doesNotMatch(value.text, /请调用 present/);
     assert.match(value.text, /数据平台/);
   }
+  // 成功定位的产物会登记到左侧「HTML 看板」面板的数据源里。
+  const stored = await readStoredArtifacts(artifactsFileFor(tokenFile));
+  assert.ok(stored.some((item) => item.conversationId === 'conv-artifact' && item.fileName === 'report.html'));
 });
 
 test('html_dashboard_fetch_artifact：未找到 HTML 或传入非 html 类型时返回错误', async () => {
