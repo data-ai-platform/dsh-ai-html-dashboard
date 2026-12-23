@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   artifactsFileFor,
+  extractHtmlTitle,
+  fallbackArtifactTitle,
   handleDomeryArtifactsApi,
   readStoredArtifacts,
   recordArtifact,
@@ -21,6 +23,48 @@ test.after(async () => {
 
 test('artifactsFileFor：记录文件与 token 放在同一个插件目录', () => {
   assert.equal(file, join(dir, 'artifacts.json'));
+});
+
+test('extractHtmlTitle / fallbackArtifactTitle：可读报告名', () => {
+  assert.equal(
+    extractHtmlTitle('<!doctype html><html><head><title>  2025 美股科技七巨头表现分析 &amp; 展望 </title></head></html>'),
+    '2025 美股科技七巨头表现分析 & 展望',
+  );
+  assert.equal(extractHtmlTitle('<html><body>no title</body></html>'), '');
+  assert.equal(extractHtmlTitle('<TITLE data-x="1">Quiet &lt;Report&gt;</TITLE>'), 'Quiet <Report>');
+  assert.equal(fallbackArtifactTitle('mag7_2025_performance.html'), 'mag7 2025 performance');
+  assert.equal(fallbackArtifactTitle('dir/my-report_final.HTM'), 'my report final');
+  assert.equal(fallbackArtifactTitle('.html'), 'HTML 看板');
+});
+
+test('recordArtifact：title 落盘，缺失时用文件名兜底；旧记录读取时也补上兜底名', async () => {
+  await rm(file, { force: true });
+  await recordArtifact(file, {
+    conversationId: 'c-title',
+    fileName: 'sales_dashboard.html',
+    sourcePath: 'sales_dashboard.html',
+    platformUrl: 'u',
+    title: '2025 销售总览',
+  });
+  const stored = await readStoredArtifacts(file);
+  assert.equal(stored[0].title, '2025 销售总览');
+
+  await recordArtifact(file, {
+    conversationId: 'c-notitle',
+    fileName: 'plain_report.html',
+    sourcePath: 'plain_report.html',
+    platformUrl: 'u',
+  });
+  const withFallback = await readStoredArtifacts(file);
+  assert.equal(withFallback[0].title, 'plain report');
+
+  // 旧版本写入的记录没有 title 字段：读取时给出可读的兜底名。
+  await writeFile(file, JSON.stringify({
+    version: 1,
+    artifacts: [{ conversationId: 'c-old', fileName: 'legacy_dashboard.html', sourcePath: 'legacy_dashboard.html', platformUrl: 'u', createdAt: 't' }],
+  }), 'utf8');
+  const legacy = await readStoredArtifacts(file);
+  assert.equal(legacy[0].title, 'legacy dashboard');
 });
 
 test('recordArtifact：落盘、去重、移到最前并保留时间戳', async () => {

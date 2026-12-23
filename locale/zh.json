@@ -80,6 +80,6 @@
     "artifactsLoadError": "加载产物列表失败",
     "artifactsRemove": "从列表移除",
     "artifactsCount": "{total} 个",
-    "artifactsBackToList": "← 返回列表"
+    "artifactsTabOverview": "总览"
   }
 }

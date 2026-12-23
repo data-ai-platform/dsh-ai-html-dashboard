@@ -3,7 +3,7 @@ import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DomeryApiError, makeDomeryApi } from './api.ts';
-import { artifactsFileFor, recordArtifact } from './artifacts-store.ts';
+import { artifactsFileFor, extractHtmlTitle, fallbackArtifactTitle, recordArtifact } from './artifacts-store.ts';
 import type { DomeryConfig } from './config.ts';
 import {
   createDomeryOAuth,
@@ -509,6 +509,17 @@ export function domeryTools(
           : '\n（结论中没有直接出现文件名，已使用会话中符合条件的唯一 HTML 产物）';
         const text = `已定位 HTML 产物：${fileName}\n产物路径：${sourcePath}${matchNote}\n`
           + `请引导用户去数据平台查看/编辑该产物；不要下载文件，也不要调用 present。数据平台查看：${link}`;
+        // 取 HTML 的 <title> 作为便于阅读的报告名；取不到时用文件名兜底。
+        let reportTitle = '';
+        if (file.fileUrl) {
+          try {
+            const htmlResponse = await fetch(file.fileUrl, { signal: exec.signal });
+            if (htmlResponse.ok) reportTitle = extractHtmlTitle(await htmlResponse.text());
+          } catch {
+            // 标题提取失败不影响工具结果
+          }
+        }
+        if (!reportTitle) reportTitle = fallbackArtifactTitle(fileName);
         // 记到左侧「HTML 看板」面板的列表里；记录失败不影响工具结果。
         try {
           await recordArtifact(artifactsFileFor(config.tokenFile), {
@@ -516,6 +527,7 @@ export function domeryTools(
             fileName,
             sourcePath,
             platformUrl: link,
+            title: reportTitle,
           });
         } catch {
           // 忽略写入失败

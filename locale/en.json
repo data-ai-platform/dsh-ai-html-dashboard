@@ -80,6 +80,6 @@
     "artifactsLoadError": "Could not load artifacts",
     "artifactsRemove": "Remove from list",
     "artifactsCount": "{total} total",
-    "artifactsBackToList": "← Back to list"
+    "artifactsTabOverview": "Overview"
   }
 }

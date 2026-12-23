@@ -136,15 +136,19 @@ test('国际化字典包含左侧 HTML 看板面板的文案', () => {
     for (const key of [
       'panelLabel', 'artifactsPageTitle', 'artifactsPageHint', 'artifactsRefresh',
       'artifactsLoading', 'artifactsEmpty', 'artifactsLoadError', 'artifactsRemove', 'artifactsCount',
-      'artifactsBackToList',
+      'artifactsTabOverview',
     ]) {
       assert.equal(typeof messages[key], 'string', `${locale}.${key}`);
       assert.ok(messages[key].length > 0, `${locale}.${key}`);
     }
   }
   assert.equal(readJson('locale/zh.json').messages.panelLabel, 'HTML 看板');
-  // 左侧面板里的「预览」在面板内就地展开 iframe，不切换主面板（不调用 selectPanel）。
+  assert.equal(readJson('locale/zh.json').messages.artifactsTabOverview, '总览');
+  // 左侧面板顶部是「总览 + 每个产物一个 tab」，点开 tab / 预览都在面板内就地加载 iframe，不切换主面板。
   const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
   assert.equal(source.includes('selectPanel'), false, '左侧面板预览不应切换主面板');
-  assert.match(source, /setPreview\(item\)/, '预览按钮应就地展开 iframe 预览');
+  assert.match(source, /t\('artifactsTabOverview'\)/, '面板顶部必须有「总览」tab');
+  assert.match(source, /setActiveTab\(artifactTabKey\(item\)\)/, '每个产物应有自己的 tab，点击直接预览');
+  assert.match(source, /artifactTitle\(item\)/, '产物 tab 应使用可读报告名');
+  assert.match(source, /<iframe/, '当前产物 tab 内应直接渲染 HTML iframe');
 });

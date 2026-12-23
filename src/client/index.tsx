@@ -1021,6 +1021,7 @@ type StoredArtifact = {
   fileName: string;
   sourcePath: string;
   platformUrl: string;
+  title: string;
   createdAt: string;
 };
 
@@ -1064,6 +1065,7 @@ async function fetchStoredArtifacts(signal?: AbortSignal): Promise<StoredArtifac
     fileName: item.fileName,
     sourcePath: typeof item.sourcePath === 'string' ? item.sourcePath : '',
     platformUrl: typeof item.platformUrl === 'string' ? item.platformUrl : '',
+    title: typeof item.title === 'string' ? item.title : '',
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
   }));
 }
@@ -1088,14 +1090,47 @@ function formatArtifactTime(value: string): string {
   }
 }
 
-/** 左侧「HTML 看板」面板：列出本插件生成并定位过的 HTML 产物。 */
+const OVERVIEW_TAB = '__overview__';
+
+function artifactTabKey(item: StoredArtifact): string {
+  return `${item.conversationId}:${item.fileName}`;
+}
+
+function artifactTitle(item: StoredArtifact): string {
+  return item.title.trim() || item.fileName;
+}
+
+function artifactsTabStyle(isActive: boolean): CSSProperties {
+  return {
+    border: 'none',
+    borderBottom: isActive ? '2px solid var(--dsw-alias-brand-primary)' : '2px solid transparent',
+    borderRadius: 0,
+    background: 'transparent',
+    color: isActive
+      ? 'var(--dsw-alias-label-primary, #1f2329)'
+      : 'var(--dsw-alias-label-secondary, #6b7280)',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    fontSize: 13,
+    fontWeight: isActive ? 600 : 400,
+    lineHeight: '20px',
+    padding: '8px 12px',
+    whiteSpace: 'nowrap',
+    maxWidth: 260,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    flex: 'none',
+  };
+}
+
+/** 左侧「HTML 看板」面板：顶部为「总览 + 每个产物一个 tab」，点开 tab 直接内嵌预览。 */
 function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
   const active = usePanelInfo ? usePanelInfo((info) => info.activePanelId === PANEL_ID) : true;
   const [artifacts, setArtifacts] = useState<StoredArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const [preview, setPreview] = useState<StoredArtifact | null>(null);
+  const [activeTab, setActiveTab] = useState<string>(OVERVIEW_TAB);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -1116,6 +1151,13 @@ function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
     return () => controller.abort();
   }, [active, reload]);
 
+  // 当前 tab 对应的产物被移除后回到总览。
+  useEffect(() => {
+    if (activeTab !== OVERVIEW_TAB && !artifacts.some((item) => artifactTabKey(item) === activeTab)) {
+      setActiveTab(OVERVIEW_TAB);
+    }
+  }, [artifacts, activeTab]);
+
   async function remove(item: StoredArtifact) {
     setError('');
     try {
@@ -1127,77 +1169,108 @@ function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
     }
   }
 
-  if (preview) {
-    const src = `/api/ai-html-dashboard/artifact/html?conversationId=${encodeURIComponent(preview.conversationId)}`
-      + `&fileName=${encodeURIComponent(preview.fileName)}`;
-    return (
-      <div style={{ boxSizing: 'border-box', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '10px 14px',
-          borderBottom: '1px solid var(--dsw-alias-border-l1)',
-        }}>
-          <button type="button" style={outlineButton} onClick={() => setPreview(null)}>
-            {t('artifactsBackToList')}
-          </button>
-          <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {preview.fileName}
-          </span>
-          {preview.platformUrl && <a style={{ ...outlineButton, marginInlineStart: 'auto' }} href={preview.platformUrl} target="_blank" rel="noreferrer">
-            {t('artifactOpenInPlatform')}
-          </a>}
-        </div>
-        <iframe
-          title={preview.fileName}
-          src={src}
-          sandbox="allow-scripts allow-popups allow-forms"
-          referrerPolicy="no-referrer"
-          style={{ flex: 1, width: '100%', minHeight: 0, border: 0, display: 'block', background: '#fff' }}
-        />
-      </div>
-    );
-  }
+  const current = activeTab === OVERVIEW_TAB
+    ? undefined
+    : artifacts.find((item) => artifactTabKey(item) === activeTab);
 
   return (
-    <div style={{ boxSizing: 'border-box', height: '100%', overflowY: 'auto', padding: '28px 32px', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>{t('artifactsPageTitle')}</h1>
-          <button type="button" style={button} disabled={loading} onClick={() => setReload((value) => value + 1)}>
-            {loading ? t('artifactsLoading') : t('artifactsRefresh')}
-          </button>
-        </div>
-        <div style={{ ...muted, marginBottom: 14 }}>
-          {t('artifactsPageHint')}
-          {artifacts.length > 0 ? ` · ${t('artifactsCount', { total: artifacts.length })}` : ''}
-        </div>
-        {error && <div style={{ ...card, marginBottom: 10, color: 'var(--dsw-alias-state-error-primary, #dc2626)' }}>
-          {t('artifactsLoadError')}: {error}
-        </div>}
-        {!loading && !error && artifacts.length === 0 && <div style={card}>
-          <div style={muted}>{t('artifactsEmpty')}</div>
-        </div>}
-        {artifacts.map((item) => <div key={`${item.conversationId}:${item.fileName}`} style={{ ...card, marginBottom: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={badge}>{t('artifactTypeHtml')}</span>
-            <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{item.fileName}</span>
-          </div>
-          {item.sourcePath && item.sourcePath !== item.fileName &&
-            <div style={{ ...mono, ...muted, marginTop: 4 }}>{item.sourcePath}</div>}
-          {item.createdAt && <div style={{ ...muted, marginTop: 4 }}>{formatArtifactTime(item.createdAt)}</div>}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <button type="button" style={button} onClick={() => setPreview(item)}>{t('artifactPreview')}</button>
-            {item.platformUrl && <a style={outlineButton} href={item.platformUrl} target="_blank" rel="noreferrer">
+    <div style={{ boxSizing: 'border-box', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 2,
+        padding: '8px 14px 0',
+        borderBottom: '1px solid var(--dsw-alias-border-l1)',
+        overflowX: 'auto',
+        flex: 'none',
+      }}>
+        <button
+          type="button"
+          style={artifactsTabStyle(activeTab === OVERVIEW_TAB)}
+          onClick={() => setActiveTab(OVERVIEW_TAB)}
+        >{t('artifactsTabOverview')}</button>
+        {artifacts.map((item) => (
+          <button
+            key={artifactTabKey(item)}
+            type="button"
+            title={artifactTitle(item)}
+            style={artifactsTabStyle(activeTab === artifactTabKey(item))}
+            onClick={() => setActiveTab(artifactTabKey(item))}
+          >{artifactTitle(item)}</button>
+        ))}
+        <button
+          type="button"
+          style={{ ...button, marginInlineStart: 'auto', flex: 'none' }}
+          disabled={loading}
+          onClick={() => setReload((value) => value + 1)}
+        >{loading ? t('artifactsLoading') : t('artifactsRefresh')}</button>
+      </div>
+
+      {current ? (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '8px 14px',
+            borderBottom: '1px solid var(--dsw-alias-border-l1)',
+            flex: 'none',
+          }}>
+            <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {artifactTitle(current)}
+            </span>
+            {current.sourcePath && <span style={{ ...mono, ...muted, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {current.sourcePath}
+            </span>}
+            {current.platformUrl && <a style={{ ...outlineButton, marginInlineStart: 'auto' }} href={current.platformUrl} target="_blank" rel="noreferrer">
               {t('artifactOpenInPlatform')}
             </a>}
-            <button type="button" style={{ ...button, marginInlineStart: 'auto' }} onClick={() => void remove(item)}>
-              {t('artifactsRemove')}
-            </button>
           </div>
-        </div>)}
-      </div>
+          <iframe
+            key={artifactTabKey(current)}
+            title={artifactTitle(current)}
+            src={`/api/ai-html-dashboard/artifact/html?conversationId=${encodeURIComponent(current.conversationId)}&fileName=${encodeURIComponent(current.fileName)}`}
+            sandbox="allow-scripts allow-popups allow-forms"
+            referrerPolicy="no-referrer"
+            style={{ flex: 1, width: '100%', minHeight: 0, border: 0, display: 'block', background: '#fff' }}
+          />
+        </div>
+      ) : (
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '24px 32px' }}>
+          <div style={{ maxWidth: 880, margin: '0 auto' }}>
+            <h1 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 600 }}>{t('artifactsPageTitle')}</h1>
+            <div style={{ ...muted, marginBottom: 14 }}>
+              {t('artifactsPageHint')}
+              {artifacts.length > 0 ? ` · ${t('artifactsCount', { total: artifacts.length })}` : ''}
+            </div>
+            {error && <div style={{ ...card, marginBottom: 10, color: 'var(--dsw-alias-state-error-primary, #dc2626)' }}>
+              {t('artifactsLoadError')}: {error}
+            </div>}
+            {!loading && !error && artifacts.length === 0 && <div style={card}>
+              <div style={muted}>{t('artifactsEmpty')}</div>
+            </div>}
+            {artifacts.map((item) => <div key={artifactTabKey(item)} style={{ ...card, marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={badge}>{t('artifactTypeHtml')}</span>
+                <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{artifactTitle(item)}</span>
+              </div>
+              {item.fileName && <div style={{ ...muted, marginTop: 4 }}>{item.fileName}</div>}
+              {item.sourcePath && item.sourcePath !== item.fileName &&
+                <div style={{ ...mono, ...muted, marginTop: 4 }}>{item.sourcePath}</div>}
+              {item.createdAt && <div style={{ ...muted, marginTop: 4 }}>{formatArtifactTime(item.createdAt)}</div>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                <button type="button" style={button} onClick={() => setActiveTab(artifactTabKey(item))}>{t('artifactPreview')}</button>
+                {item.platformUrl && <a style={outlineButton} href={item.platformUrl} target="_blank" rel="noreferrer">
+                  {t('artifactOpenInPlatform')}
+                </a>}
+                <button type="button" style={{ ...button, marginInlineStart: 'auto' }} onClick={() => void remove(item)}>
+                  {t('artifactsRemove')}
+                </button>
+              </div>
+            </div>)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

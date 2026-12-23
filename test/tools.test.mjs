@@ -257,10 +257,15 @@ test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数
   ]) {
     const calls = [];
     fakeFetch = async (url, init) => {
-      calls.push({
-        url: String(url),
-        action: init?.body ? JSON.parse(init.body).action : '',
-      });
+      const target = String(url);
+      const action = init?.body ? JSON.parse(init.body).action : '';
+      if (action) calls.push({ url: target, action });
+      if (target.endsWith('.html')) {
+        return new Response(
+          `<!doctype html><html><head><title>${expected === 'report.html' ? '季度经营分析看板' : '插画报告'}</title></head><body>ok</body></html>`,
+          { status: 200, headers: { 'content-type': 'text/html' } },
+        );
+      }
       return new Response(JSON.stringify({ code: 0, data: files }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -288,6 +293,15 @@ test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数
   // 成功定位的产物会登记到左侧「HTML 看板」面板的数据源里。
   const stored = await readStoredArtifacts(artifactsFileFor(tokenFile));
   assert.ok(stored.some((item) => item.conversationId === 'conv-artifact' && item.fileName === 'report.html'));
+  assert.equal(
+    stored.find((item) => item.fileName === 'report.html' && item.conversationId === 'conv-artifact').title,
+    '季度经营分析看板',
+    '报告名应取 HTML 的 <title>',
+  );
+  assert.equal(
+    stored.find((item) => item.fileName === 'illustrated_report.html').title,
+    '插画报告',
+  );
 });
 
 test('html_dashboard_fetch_artifact：未找到 HTML 或传入非 html 类型时返回错误', async () => {

@@ -8,11 +8,39 @@ export interface StoredHtmlArtifact {
   fileName: string;
   sourcePath: string;
   platformUrl: string;
+  /** 便于阅读的报告名：优先取 HTML 的 <title>，没有时用文件名兜底。 */
+  title: string;
   /** ISO 时间戳 */
   createdAt: string;
 }
 
 const MAX_STORED_ARTIFACTS = 200;
+const MAX_TITLE_LENGTH = 120;
+
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ');
+}
+
+/** 从 HTML 里取 <title> 作为报告名；取不到返回空串。 */
+export function extractHtmlTitle(html: string): string {
+  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (!match) return '';
+  const text = decodeBasicEntities(match[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  return text.slice(0, MAX_TITLE_LENGTH);
+}
+
+/** 文件名兜底的可读名字：去掉扩展名，把下划线和连字符换成空格。 */
+export function fallbackArtifactTitle(fileName: string): string {
+  const base = fileName.replace(/^.*[\\/]/, '').replace(/\.(?:html?|HTML?)$/, '');
+  const text = base.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.slice(0, MAX_TITLE_LENGTH) || 'HTML 看板';
+}
 
 function expandHome(path: string): string {
   if (path === '~') return homedir();
@@ -37,6 +65,7 @@ function normalizeStored(value: unknown): StoredHtmlArtifact | undefined {
     fileName,
     sourcePath: text('sourcePath'),
     platformUrl: text('platformUrl'),
+    title: text('title') || fallbackArtifactTitle(fileName),
     createdAt: text('createdAt'),
   };
 }
@@ -61,7 +90,7 @@ async function writeStoredArtifacts(file: string, artifacts: StoredHtmlArtifact[
 /** 记录一次成功定位的 HTML 产物；同会话同文件名的记录会被更新并移到最前。 */
 export async function recordArtifact(
   file: string,
-  entry: Omit<StoredHtmlArtifact, 'createdAt'> & { createdAt?: string },
+  entry: Omit<StoredHtmlArtifact, 'createdAt' | 'title'> & { createdAt?: string; title?: string },
 ): Promise<StoredHtmlArtifact[]> {
   const current = await readStoredArtifacts(file);
   const next: StoredHtmlArtifact = {
@@ -69,6 +98,7 @@ export async function recordArtifact(
     fileName: entry.fileName,
     sourcePath: entry.sourcePath,
     platformUrl: entry.platformUrl,
+    title: entry.title?.trim() || fallbackArtifactTitle(entry.fileName),
     createdAt: entry.createdAt ?? new Date().toISOString(),
   };
   const filtered = current.filter((item) =>
