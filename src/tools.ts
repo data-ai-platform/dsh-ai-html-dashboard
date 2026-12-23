@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DomeryApiError, makeDomeryApi } from './api.ts';
 import { artifactsFileFor, extractHtmlTitle, fallbackArtifactTitle, recordArtifact } from './artifacts-store.ts';
+import { normalizeReportStyle, reportStyleLabel } from './styles.ts';
 import type { DomeryConfig } from './config.ts';
 import {
   createDomeryOAuth,
@@ -43,6 +44,8 @@ export function normalizeToolLocale(value: unknown): ToolLocale {
 
 export interface DomeryToolOptions {
   getLocale?: () => ToolLocale;
+  /** 聊天框风格选择器当前选中的报告风格 id；空串表示默认风格。 */
+  getStyle?: () => string;
 }
 
 function asPayload(meta: DomeryMeta): JsonValue {
@@ -173,6 +176,7 @@ export function domeryTools(
 ): ToolDefinition[] {
   const auth = oauth ?? createDomeryOAuth(config);
   const currentLocale = (): ToolLocale => options.getLocale?.() ?? 'zh';
+  const currentStyle = (): string => normalizeReportStyle(options.getStyle?.() ?? '');
   const buildLocale = currentLocale();
   const apiFor = (
     token: string,
@@ -272,6 +276,14 @@ export function domeryTools(
     en: 'Please generate an HTML page from this conclusion and write the artifact path into the conclusion.',
   } as const;
 
+  /** 聊天框选了报告风格时，把它拼到发给数据平台的指令里。 */
+  const styleInstruction = (style: string, locale: ToolLocale): string => {
+    const label = reportStyleLabel(style);
+    return locale === 'zh'
+      ? `请使用「${label}」报告风格（${style}）生成 HTML 看板。`
+      : `Please use the "${label}" report style (${style}) for the HTML dashboard.`;
+  };
+
   const makeHtml = defineTool({
     name: 'html_dashboard_generate',
     description: buildLocale === 'en'
@@ -309,9 +321,11 @@ export function domeryTools(
 
       const alreadyInstructed = conclusion.includes(instruction.zh)
         || conclusion.includes(instruction.en);
-      const content = alreadyInstructed
-        ? conclusion
-        : `${conclusion}\n\n${instruction[locale]}`;
+      const style = currentStyle();
+      const parts = [conclusion];
+      if (!alreadyInstructed) parts.push(instruction[locale]);
+      if (style) parts.push(styleInstruction(style, locale));
+      const content = parts.join('\n\n');
       try {
         const result = await apiFor(token, exec.signal).newConversation({
           content,
@@ -329,7 +343,12 @@ export function domeryTools(
           platformUrl: link,
           followup: Boolean(sourceConversationId),
         };
-        const text = locale === 'en'
+        const styleNote = style
+          ? (locale === 'en'
+            ? ` Report style: ${reportStyleLabel(style)} (${style}).`
+            : `报告风格：${reportStyleLabel(style)}（${style}）。`)
+          : '';
+        const text = (locale === 'en'
           ? `HTML generation started: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `
             + `Call html_dashboard_poll with conversation_id${messageId ? ' and message_id' : ''} until it finishes, `
             + `then call html_dashboard_fetch_artifact with conversation_id, artifact_type="html" and the html_dashboard_poll conclusion to get the artifact card and the link. `
@@ -337,7 +356,7 @@ export function domeryTools(
           : `已发起 HTML 生成，conversation_id=${conversationId}${messageId ? `，message_id=${messageId}` : ''}。`
             + `请调用 html_dashboard_poll（传入 conversation_id${messageId ? ' 和 message_id' : ''}）等待完成，`
             + `完成后调用 html_dashboard_fetch_artifact（传入 conversation_id、artifact_type="html" 和 html_dashboard_poll 返回的结论）获取产物卡片和数据平台查看链接。`
-            + `不要下载文件，也不要调用 present。平台查看：${link}`;
+            + `不要下载文件，也不要调用 present。平台查看：${link}`) + styleNote;
         return output(meta, text);
       } catch (error) {
         return errorOutput(error, config, 'html_dashboard_generate');

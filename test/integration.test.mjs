@@ -255,3 +255,27 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；
   }, async () => { nextCalled = true; });
   assert.equal(nextCalled, true);
 });
+
+test('风格路由：POST /api/ai-html-dashboard/style 校验并保存当前报告风格', async () => {
+  const { ctx, state } = fakeContextWithWebServices();
+  apply(ctx, config);
+  const styleRoute = state.fetchRoutes.find((route) => route.path === '/api/ai-html-dashboard/style');
+  assert.ok(styleRoute);
+  assert.deepEqual(styleRoute.methods, ['POST']);
+
+  const post = (body) => styleRoute.fetch(new Request('http://127.0.0.1:63164/api/ai-html-dashboard/style', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+
+  const ok = await post({ style: 'styleCyberpunk' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { style: 'styleCyberpunk' });
+
+  const cleared = await post({ style: '' });
+  assert.deepEqual(await cleared.json(), { style: '' });
+
+  const invalid = await post({ style: 'style-unknown' });
+  assert.deepEqual(await invalid.json(), { style: '' });
+});

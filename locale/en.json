@@ -80,6 +80,9 @@
     "artifactsLoadError": "Could not load artifacts",
     "artifactsRemove": "Remove from list",
     "artifactsCount": "{total} total",
-    "artifactsTabOverview": "Overview"
+    "artifactsTabOverview": "Overview",
+    "styleLabel": "Report style",
+    "styleDefault": "Default",
+    "styleSelectHint": "Choose the report style for HTML dashboards"
   }
 }

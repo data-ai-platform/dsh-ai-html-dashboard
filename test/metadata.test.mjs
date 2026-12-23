@@ -152,3 +152,18 @@ test('国际化字典包含左侧 HTML 看板面板的文案', () => {
   assert.match(source, /artifactTitle\(item\)/, '产物 tab 应使用可读报告名');
   assert.match(source, /<iframe/, '当前产物 tab 内应直接渲染 HTML iframe');
 });
+
+test('聊天框报告风格选择器：注册到 conversation.input.left，含 7 种风格与默认项', () => {
+  const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
+  assert.match(source, /name: 'conversation\.input\.left'/, '选择器必须注册到聊天框输入区');
+  assert.match(source, /id: 'ai-html-dashboard-report-style'/);
+  assert.match(source, /function ReportStyleSelect/);
+  assert.match(source, /REPORT_STYLES\.map/);
+  assert.match(source, /\/api\/ai-html-dashboard\/style/);
+  const messages = readJson('locale/zh.json').messages;
+  for (const key of ['styleLabel', 'styleDefault', 'styleSelectHint']) {
+    assert.ok(messages[key], key);
+  }
+  const en = readJson('locale/en.json').messages;
+  for (const key of ['styleLabel', 'styleDefault', 'styleSelectHint']) assert.ok(en[key], key);
+});

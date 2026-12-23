@@ -341,3 +341,70 @@ test('401 返回结构化鉴权错误；参数错误抛异常', async () => {
   assert.equal(meta.errorKind, 'auth');
   await assert.rejects(() => tools.html_dashboard_generate.execute({ conclusion: '  ' }, exec()), /conclusion 是必填参数/);
 });
+
+test('报告风格：styles 列表与 normalizeReportStyle', async () => {
+  const { REPORT_STYLES, normalizeReportStyle, reportStyleLabel } = await import('../src/styles.ts');
+  assert.deepEqual(REPORT_STYLES.map((s) => s.id), [
+    'styleTechBlue', 'styleAcademicReport', 'styleBlackGoldBusiness', 'styleDataDashboard',
+    'styleComic', 'styleIvoryBusiness', 'styleCyberpunk',
+  ]);
+  assert.deepEqual(REPORT_STYLES.map((s) => s.label), [
+    'Tech Blue', 'Academic Report Style', 'Black Gold Business Style', 'Data Dashboard Style',
+    'Comic Style', 'Ivory Business Style', 'Cyberpunk Style',
+  ]);
+  assert.equal(normalizeReportStyle('styleTechBlue'), 'styleTechBlue');
+  assert.equal(normalizeReportStyle('styleCyberpunk'), 'styleCyberpunk');
+  assert.equal(normalizeReportStyle('unknown'), '');
+  assert.equal(normalizeReportStyle(''), '');
+  assert.equal(normalizeReportStyle(undefined), '');
+  assert.equal(reportStyleLabel('styleTechBlue'), 'Tech Blue');
+});
+
+test('html_dashboard_generate：把选中的报告风格拼进指令，默认不拼', async () => {
+  await writeFile(tokenFile, 'test-token');
+  let style = '';
+  const styled = Object.fromEntries(
+    domeryTools(config, undefined, { getLocale: () => 'zh', getStyle: () => style }).map((tool) => [tool.name, tool]),
+  );
+  let request;
+  fakeFetch = async (_url, init) => {
+    request = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      code: 0,
+      data: { conversation_id: 'conv-style', message_id: 'msg-style' },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  // 默认风格：不追加风格指令
+  await styled.html_dashboard_generate.execute({ conclusion: '结论' }, exec());
+  assert.equal(
+    request.params.content,
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中',
+  );
+
+  style = 'styleTechBlue';
+  const value = await styled.html_dashboard_generate.execute({ conclusion: '结论' }, exec());
+  assert.equal(
+    request.params.content,
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「Tech Blue」报告风格（styleTechBlue）生成 HTML 看板。',
+  );
+  assert.match(value.text, /Tech Blue.*styleTechBlue/);
+
+  style = 'styleCyberpunk';
+  await styled.html_dashboard_generate.execute({ conclusion: '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中' }, exec());
+  assert.equal(
+    request.params.content,
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「Cyberpunk Style」报告风格（styleCyberpunk）生成 HTML 看板。',
+  );
+
+  // 英文界面：风格指令为英文
+  const enTools = Object.fromEntries(
+    domeryTools(config, undefined, { getLocale: () => 'en', getStyle: () => 'styleDataDashboard' }).map((tool) => [tool.name, tool]),
+  );
+  const enValue = await enTools.html_dashboard_generate.execute({ conclusion: 'Growth 28%' }, exec());
+  assert.equal(
+    request.params.content,
+    'Growth 28%\n\nPlease generate an HTML page from this conclusion and write the artifact path into the conclusion.\n\nPlease use the "Data Dashboard Style" report style (styleDataDashboard) for the HTML dashboard.',
+  );
+  assert.match(enValue.text, /Report style: Data Dashboard Style \(styleDataDashboard\)/);
+});

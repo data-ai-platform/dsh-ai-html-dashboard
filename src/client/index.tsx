@@ -10,6 +10,7 @@ import {
   type DomeryMeta,
   type DomeryOAuthStatus,
 } from '../fragment.ts';
+import { normalizeReportStyle, REPORT_STYLES } from '../styles.ts';
 import zhLocale from '../../locale/zh.json';
 import enLocale from '../../locale/en.json';
 
@@ -1285,6 +1286,101 @@ function ArtifactsPanelIcon({ size }: { size: number; active?: boolean }) {
   );
 }
 
+const REPORT_STYLE_STORAGE_KEY = 'ai-html-dashboard.report-style.v1';
+
+type ComposerInputSlots = {
+  inject(name: string, callback: () => () => void): () => void;
+  register(
+    options: { name: string; id: string; order?: number; locale?: string },
+    component: (props: { t: Translate }) => ReactNode,
+  ): () => void;
+};
+
+function readStoredReportStyle(): string {
+  try {
+    if (typeof localStorage === 'undefined') return '';
+    return normalizeReportStyle(localStorage.getItem(REPORT_STYLE_STORAGE_KEY));
+  } catch {
+    return '';
+  }
+}
+
+async function reportStyleToHost(style: string): Promise<void> {
+  try {
+    await fetch('/api/ai-html-dashboard/style', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ style }),
+    });
+  } catch {
+    // 上报失败不影响界面；下一次选择会重试。
+  }
+}
+
+/** 聊天输入框工具行里的「报告风格」选择器：选中值会随 html_dashboard_generate 拼进请求。 */
+function ReportStyleSelect({ t }: { t: Translate }) {
+  const [style, setStyle] = useState<string>(readStoredReportStyle);
+
+  useEffect(() => {
+    void reportStyleToHost(style);
+  }, [style]);
+
+  function change(next: string) {
+    const normalized = normalizeReportStyle(next);
+    setStyle(normalized);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(REPORT_STYLE_STORAGE_KEY, normalized);
+    } catch {
+      // 忽略本地存储失败
+    }
+  }
+
+  return (
+    <label
+      title={t('styleSelectHint')}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        height: 24,
+        padding: '0 4px 0 8px',
+        borderRadius: 999,
+        border: '0.5px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-secondary, #5c6572)',
+        fontSize: 12,
+        lineHeight: '20px',
+        whiteSpace: 'nowrap',
+        flex: 'none',
+      }}
+    >
+      <span>{t('styleLabel')}</span>
+      <select
+        aria-label={t('styleLabel')}
+        title={t('styleSelectHint')}
+        value={style}
+        onChange={(event) => change(event.target.value)}
+        style={{
+          border: 'none',
+          outline: 'none',
+          background: 'transparent',
+          color: 'var(--dsw-alias-label-primary, #1f2329)',
+          fontFamily: 'inherit',
+          fontSize: 12,
+          lineHeight: '20px',
+          cursor: 'pointer',
+          maxWidth: 180,
+        }}
+      >
+        <option value="">{t('styleDefault')}</option>
+        {REPORT_STYLES.map((item) => (
+          <option key={item.id} value={item.id}>{item.label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function apply(ctx: ClientContext): void {
   const sidebarRight = (ctx as unknown as { sidebarRight: SidebarRightService }).sidebarRight;
   const sidebarRightTabs = (ctx as unknown as { sidebarRightTabs: SidebarRightTabsService }).sidebarRightTabs;
@@ -1372,6 +1468,18 @@ export function apply(ctx: ClientContext): void {
   sidebarSlots.inject('sidebar.right.pane.tab.title', () => sidebarSlots.register(
     { name: 'sidebar.right.pane.tab.title', key: ARTIFACT_TAB_ID, locale: LOCALE_NAMESPACE },
     ArtifactTabTitle,
+  ));
+
+  // 聊天输入框工具行里的报告风格选择器。
+  const composerInputSlots = ctx.slots as unknown as ComposerInputSlots;
+  composerInputSlots.inject('conversation.input.left', () => composerInputSlots.register(
+    {
+      name: 'conversation.input.left',
+      id: 'ai-html-dashboard-report-style',
+      order: 20,
+      locale: LOCALE_NAMESPACE,
+    },
+    (props) => <ReportStyleSelect t={props.t} />,
   ));
 
   // 左侧「HTML 看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物；

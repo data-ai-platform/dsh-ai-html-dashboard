@@ -80,6 +80,9 @@
     "artifactsLoadError": "加载产物列表失败",
     "artifactsRemove": "从列表移除",
     "artifactsCount": "{total} 个",
-    "artifactsTabOverview": "总览"
+    "artifactsTabOverview": "总览",
+    "styleLabel": "报告风格",
+    "styleDefault": "默认",
+    "styleSelectHint": "选择 HTML 看板的报告风格"
   }
 }

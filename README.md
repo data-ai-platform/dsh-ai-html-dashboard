@@ -5,6 +5,7 @@ Turn a data report conclusion into an HTML dashboard inside DeepSeek Harness. Th
 ## What it does
 
 - **Generate HTML from a conclusion**: `html_dashboard_generate` takes a data report conclusion (Markdown or plain text) and asks the data platform to generate an HTML page, appending the instruction and returning the conversation ID.
+- **Report style selector**: a selector in the composer tool row picks the report style — Tech Blue (`styleTechBlue`), Academic Report Style (`styleAcademicReport`), Black Gold Business Style (`styleBlackGoldBusiness`), Data Dashboard Style (`styleDataDashboard`), Comic Style (`styleComic`), Ivory Business Style (`styleIvoryBusiness`), Cyberpunk Style (`styleCyberpunk`), or Default. The selected style is appended to the `html_dashboard_generate` request sent to the data platform.
 - **Wait for generation**: `html_dashboard_poll` waits for the HTML generation message to finish.
 - **Locate the HTML artifact**: `html_dashboard_fetch_artifact` finds the generated HTML file from the generation conclusion and returns its artifact card and data platform link.
 - **Preview in DSH**: open the generated HTML in the sidebar from the artifact card; the plugin serves the same-origin preview.
