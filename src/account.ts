@@ -6,7 +6,7 @@ import { makeDomeryApi } from './api.ts';
 import type { DomeryConfig } from './config.ts';
 
 /**
- * 用最轻的接口（repoList）确认 token 仍然可用。
+ * 用一个轻量的只读接口确认 token 仍然可用。
  * 鉴权失败会抛 DomeryApiError('auth')，网络问题抛 network/timeout/ssl，
  * 由调用方决定如何展示（见 oauth.ts 的 status()）。
  */
@@ -14,11 +14,9 @@ export function createDomeryTokenVerifier(config: DomeryConfig): (token: string)
   return async (token: string): Promise<void> => {
     const api = makeDomeryApi({
       apiUrl: config.apiUrl,
-      fileUploadUrl: config.fileUploadUrl,
       token,
       timeoutMs: config.requestTimeoutMs,
-      fileUploadTimeoutMs: config.fileUploadTimeoutMs,
     });
-    await api.repoList();
+    await api.verifyToken();
   };
 }

@@ -15,15 +15,21 @@ test('插件介绍：locale meta、详情文档与动图齐全', () => {
   assert.equal(manifest.files.includes('locale'), true);
   assert.equal(manifest.files.includes('docs'), true);
   assert.equal(manifest.exports['./locale/*.json'], './locale/*.json');
-  assert.match(manifest.description, /PPT/);
   assert.match(manifest.description, /HTML/);
+  assert.doesNotMatch(manifest.description, /PPT|插画/);
+  assert.equal(manifest.description, readJson('locale/zh.json').meta.description);
+  assert.deepEqual(manifest.dshx.contributes.tools, [
+    'set_token', 'oauth_login', 'oauth_login_wait', 'make_html', 'poll', 'fetch_artifact',
+  ]);
+  assert.deepEqual(manifest.dshx.contributes.skills, ['data-report-html']);
 
   for (const [locale, detail] of [['zh', 'docs/DETAIL.zh.md'], ['en', 'docs/DETAIL.md']]) {
     const meta = readJson(`locale/${locale}.json`).meta;
     assert.equal(typeof meta.title, 'string');
-    assert.ok(meta.title.length > 0);
+    assert.match(meta.title, /HTML/);
     assert.equal(typeof meta.description, 'string');
-    assert.ok(meta.description.length > 0);
+    assert.match(meta.description, /HTML/);
+    assert.doesNotMatch(meta.description, /PPT|插画|illustrated/i);
     assert.equal(meta.detail, detail);
     assert.equal(existsSync(join(root, meta.detail)), true);
 
@@ -73,13 +79,38 @@ test('国际化字典：zh / en 键一致且登录状态、卡片文案齐全', 
     'loginReauthorize',
     'loginOpenAuthorize',
     'oauthPending',
-    'titleRepos',
     'titlePoll',
-    'viewKnowledgeBase',
+    'artifactTypeHtml',
+    'toolMakeHtml',
+    'toolFetchArtifact',
+    'viewOnPlatform',
   ]) {
     assert.equal(typeof zh[key], 'string', key);
     assert.equal(typeof en[key], 'string', key);
   }
-  assert.match(zh.titleRepos, /\{total\}/);
-  assert.match(en.titleRepos, /\{total\}/);
+  assert.match(zh.titlePoll, /\{status\}/);
+  assert.match(en.titlePoll, /\{status\}/);
+  for (const removed of [
+    'titleRepos', 'titleAskNew', 'titleAskFollowup', 'titleFiles', 'titleUpload', 'titleDatasource',
+    'groupUser', 'groupShared', 'groupMarket', 'toolListRepos', 'toolAsk', 'toolMakePpt',
+    'toolMakeIllustrationReport', 'toolWorkspaceFiles', 'toolUpload', 'toolDatasource',
+    'artifactTypePpt', 'artifactTypeIllustration', 'viewKnowledgeBase',
+  ]) {
+    assert.equal(removed in zh, false, `中文词典不应再包含 ${removed}`);
+    assert.equal(removed in en, false, `英文词典不应再包含 ${removed}`);
+  }
+});
+
+test('客户端只注册 HTML 生成相关工具视图，不再有知识库列表 / PPT / 插画界面', () => {
+  const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
+  for (const removed of [
+    'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files',
+    'domery-repos', 'domery-ask', 'domery-files', 'domery-upload', 'domery-datasource',
+    'LIST_TAB_ID', 'openList', 'handleDomeryArtifactPreviewApi',
+  ]) {
+    assert.equal(source.includes(removed), false, `客户端不应再包含 ${removed}`);
+  }
+  for (const kept of ['set_token', 'oauth_login', 'oauth_login_wait', 'make_html', 'poll', 'fetch_artifact']) {
+    assert.ok(source.includes(`key: '${kept}'`), `客户端应保留 ${kept} 的工具视图`);
+  }
 });

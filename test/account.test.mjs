@@ -12,7 +12,6 @@ const dir = await mkdtemp(join(tmpdir(), 'domery-account-test-'));
 function testConfig(name) {
   return {
     apiUrl: 'https://api.test/skills',
-    fileUploadUrl: 'https://api.test/file_upload',
     oauthAuthorizeUrl: 'https://auth.test/connect/authorize',
     oauthTokenUrl: 'https://auth.test/oauth/token',
     oauthClientId: 'deepseek-harness',
@@ -20,7 +19,6 @@ function testConfig(name) {
     oauthRedirectUri: '',
     tokenFile: join(dir, name),
     requestTimeoutMs: 1000,
-    fileUploadTimeoutMs: 1000,
   };
 }
 
@@ -150,13 +148,13 @@ test('token 变化后重新校验', async () => {
   assert.equal(calls, 2);
 });
 
-test('默认校验器用 repoList 和 Bearer token 调接口', async () => {
+test('默认校验器用轻量只读接口和 Bearer token 校验登录', async () => {
   const config = testConfig('token-verifier');
   const verifier = createDomeryTokenVerifier(config);
   const original = globalThis.fetch;
   const seen = [];
   globalThis.fetch = async (url, init) => {
-    seen.push({ url: String(url), headers: init.headers });
+    seen.push({ url: String(url), headers: init.headers, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({ code: 0, data: [] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -170,4 +168,5 @@ test('默认校验器用 repoList 和 Bearer token 调接口', async () => {
   assert.equal(seen.length, 1);
   assert.equal(seen[0].url, 'https://api.test/skills');
   assert.equal(seen[0].headers.Authorization, 'Bearer secret-token');
+  assert.deepEqual(seen[0].body, { action: 'repo_list', params: {} });
 });

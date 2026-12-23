@@ -4,23 +4,17 @@ import { apply, name, inject, Config } from '../lib/index.js';
 
 const config = {
   apiUrl: 'https://example.test/api',
-  fileUploadUrl: 'https://example.test/file_upload',
   oauthAuthorizeUrl: 'https://example.test/connect/authorize',
   oauthTokenUrl: 'https://example.test/oauth/token',
   oauthClientId: 'deepseek-harness',
   oauthScope: 'skills',
   oauthRedirectUri: 'http://127.0.0.1:63164/domery/oauth/callback',
   tokenPageUrl: 'https://domery.ai/skills-token',
-  knowledgeUrl: 'https://domery.ai/knowledge',
   platformUrlPrefix: 'https://domery.ai/ai-chat?conversation=',
   tokenFile: '/tmp/domery-integration/token',
   pollIntervalMs: 5,
   maxWaitMs: 500,
   requestTimeoutMs: 1000,
-  fileUploadTimeoutMs: 120000,
-  repoPreviewLimit: 20,
-  workspaceFilePreviewLimit: 30,
-  datasourceRegisterTimeoutMs: 180000,
 };
 
 function fakeContext() {
@@ -49,17 +43,13 @@ function fakeContext() {
   return { ctx, state };
 }
 
-test('Config schema 解析默认值', () => {
+test('Config schema 解析默认值，只保留 HTML 生成流程需要的配置', () => {
   const parsed = Config({});
   assert.equal(parsed.apiUrl, 'https://domery.ai/external/abi_shakespeare/openapi/open/skills');
   assert.equal(parsed.tokenFile, '~/.dsh/ai-html-dashboard/token');
   assert.equal(parsed.pollIntervalMs, 5000);
   assert.equal(parsed.maxWaitMs, 1800000);
-  assert.equal(
-    parsed.fileUploadUrl,
-    'https://domery.ai/external/abi_shakespeare/openapi/open/file_upload',
-  );
-  assert.equal(parsed.fileUploadTimeoutMs, 120000);
+  assert.equal(parsed.requestTimeoutMs, 30000);
   assert.equal(parsed.oauthAuthorizeUrl, 'https://domery.ai/connect/authorize');
   assert.equal(
     parsed.oauthTokenUrl,
@@ -68,19 +58,26 @@ test('Config schema 解析默认值', () => {
   assert.equal(parsed.oauthClientId, 'deepseek-harness');
   assert.equal(parsed.oauthScope, 'skills');
   assert.equal(parsed.oauthRedirectUri, '');
-  assert.equal(parsed.datasourceRegisterTimeoutMs, 180000);
+  for (const removed of [
+    'fileUploadUrl',
+    'fileUploadTimeoutMs',
+    'knowledgeUrl',
+    'repoPreviewLimit',
+    'workspaceFilePreviewLimit',
+    'datasourceRegisterTimeoutMs',
+  ]) {
+    assert.equal(removed in parsed, false, `${removed} 不应再出现在配置里`);
+  }
 });
 
-test('apply: 11 工具 + 1 SkillProvider + 1 系统提示段落', async () => {
+test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HTML 生成', async () => {
   assert.equal(name, 'ai-html-dashboard');
   assert.deepEqual(inject, ['tools', 'skills', 'systemPrompt']);
   const { ctx, state } = fakeContext();
   apply(ctx, config);
 
   assert.deepEqual(state.tools.map((t) => t.name).sort(), [
-    'ask', 'fetch_artifact', 'list_repos',
-    'make_html', 'make_illustration_report', 'make_ppt',
-    'oauth_login', 'oauth_login_wait', 'poll', 'set_token', 'workspace_files',
+    'fetch_artifact', 'make_html', 'oauth_login', 'oauth_login_wait', 'poll', 'set_token',
   ]);
   for (const tool of state.tools) {
     assert.equal(typeof tool.execute, 'function');
@@ -91,33 +88,38 @@ test('apply: 11 工具 + 1 SkillProvider + 1 系统提示段落', async () => {
   assert.equal(state.sections.length, 1);
   assert.equal(state.sections[0].name, 'tool:domery');
   assert.equal(state.sections[0].order, 117);
-  assert.match(state.sections[0].text, /list_repos/);
-  assert.match(state.sections[0].text, /workspace_files/);
-  assert.match(state.sections[0].text, /US Equity Daily Trading Data/);
-  assert.match(state.sections[0].text, /oauth_login/);
-  assert.match(state.sections[0].text, /make_ppt/);
-  assert.match(state.sections[0].text, /make_html/);
-  assert.match(state.sections[0].text, /make_illustration_report/);
-  assert.match(state.sections[0].text, /fetch_artifact/);
-  assert.match(state.sections[0].text, /data-analysis/);
+  const prompt = state.sections[0].text;
+  assert.match(prompt, /make_html/);
+  assert.match(prompt, /poll/);
+  assert.match(prompt, /fetch_artifact/);
+  assert.match(prompt, /artifact_type="html"/);
+  assert.match(prompt, /oauth_login/);
+  assert.match(prompt, /data-report-html/);
+  for (const removed of [
+    'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files', 'US Equity', 'data-analysis',
+  ]) {
+    assert.doesNotMatch(prompt, new RegExp(removed), `提示词不应再包含 ${removed}`);
+  }
 
   assert.equal(state.providers.length, 1);
   const provider = state.providers[0];
   assert.equal(provider.name, 'ai-html-dashboard');
   const candidates = await provider.list({});
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].name, 'data-analysis');
+  assert.equal(candidates[0].name, 'data-report-html');
   assert.equal(candidates[0].source, 'bundled');
   const skill = await provider.get(candidates[0], {});
   assert.match(skill.content, /set_token/);
   assert.match(skill.content, /poll/);
-  assert.match(skill.content, /workspace_files/);
   assert.match(skill.content, /oauth_login/);
-  assert.match(skill.content, /make_ppt/);
   assert.match(skill.content, /make_html/);
-  assert.match(skill.content, /make_illustration_report/);
   assert.match(skill.content, /fetch_artifact/);
   assert.match(skill.content, /skills-token/);
+  for (const removed of [
+    'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files',
+  ]) {
+    assert.doesNotMatch(skill.content, new RegExp(removed), `技能说明不应再指导 ${removed}`);
+  }
 });
 
 function fakeContextWithWebServices() {
@@ -188,7 +190,7 @@ function fakeContextWithWebServices() {
   return { ctx, state };
 }
 
-test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转', async () => {
+test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；只注册 HTML 预览路由', async () => {
   const { ctx, state } = fakeContextWithWebServices();
   apply(ctx, config);
 
@@ -197,6 +199,12 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转', 
   assert.equal(callbackRoute.auth, 'anonymous');
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/oauth/login'));
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/locale'));
+  assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/artifact/html'));
+  assert.equal(
+    state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/artifact/preview'),
+    false,
+    'PPT 预览接口不应再注册',
+  );
   assert.equal(state.requestListeners.length > 0, true);
   const listener = state.requestListeners[0];
 

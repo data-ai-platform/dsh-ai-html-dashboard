@@ -1,29 +1,33 @@
 # AI HTML Dashboard
 
-Bring AI data analysis into DeepSeek Harness: ask questions, run analyses, and produce reports — with results delivered right back in the conversation.
+Turn a data report conclusion into an HTML dashboard inside DeepSeek Harness. This plugin only handles the conclusion → HTML step: no data analysis, knowledge base selection, PPT or illustration reports, or downloading analysis files.
 
 ## What it does
 
-- **Start an analysis in one sentence**: ask a business question and the plugin picks a suitable knowledge base, runs the analysis, and returns the conclusion.
-- **Knowledge base recommendations**: lists the available knowledge bases (own / shared / public) for your question and recommends one for your confirmation.
-- **Built-in market data**: ships a US equity daily quotes knowledge base, so stock, market and trading questions work right away.
-- **Turn conclusions into reports**: render the analysis into PPT, HTML or illustrated reports.
-- **Follow-up in the same session**: keep asking in an existing analysis and preserve the context.
-- **Unified artifact handling**: charts, Excel and other artifacts come with download links; PPT / HTML / illustrated reports open in the platform to view and edit.
+- **Generate HTML from a conclusion**: `make_html` takes a data report conclusion (Markdown or plain text) and asks the data platform to generate an HTML page, appending the instruction and returning the conversation ID.
+- **Wait for generation**: `poll` waits for the HTML generation message to finish.
+- **Locate the HTML artifact**: `fetch_artifact` finds the generated HTML file from the generation conclusion and returns its artifact card and data platform link.
+- **Preview in DSH**: open the generated HTML in the sidebar from the artifact card; the plugin serves the same-origin preview.
+- **Sign in once**: use the data platform OAuth login (or save a personal token) before generating.
+
+This plugin does not run analysis, list knowledge bases, generate PPT or illustrated reports, or provide download links for analysis files.
 
 ## How to use
 
-Just ask in the conversation, for example:
+Give the plugin a conclusion and ask for HTML, for example:
 
-- "What was GMV per channel last month? Compare them for me."
-- "Show the DAU trend over the last 30 days and generate a PPT."
-- "What has NVIDIA's stock done over the past year?"
+- “Generate an HTML dashboard from this data report conclusion: …”
+- “把上面这份经营分析结论做成一个 HTML 看板”
 
-When a knowledge base needs to be selected first, the plugin lists candidates and recommends one; confirm and the analysis starts. The process is shown as cards, and once done you can read the conclusion, keep asking, or generate a report.
+If you only have a question and no conclusion yet, get the conclusion from your data analysis tool first, then use this plugin to turn it into HTML.
+
+## Workflow
+
+`make_html` → `poll` → `fetch_artifact` → view or edit on the data platform (or preview the HTML in DSH).
 
 ## Sign in
 
-You sign in once from the plugin page in DSH; the browser authorization is saved automatically. When the sign-in expires, the plugin page prompts you to sign in again.
+Sign in from the plugin page in DSH; the browser authorization is saved automatically. When it expires, the plugin page prompts you to sign in again. You can also save a personal token and let the assistant call `set_token`.
 
 ## Interface language
 

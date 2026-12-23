@@ -4,13 +4,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client';
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client';
 import {
   domeryMetaFrom,
-  KNOWLEDGE_PAGE_URL,
   PLATFORM_URL_PREFIX,
   TOKEN_PAGE_URL,
   type DomeryArtifactType,
   type DomeryMeta,
   type DomeryOAuthStatus,
-  type DomeryRepoGroup,
 } from '../fragment.ts';
 import zhLocale from '../../locale/zh.json';
 import enLocale from '../../locale/en.json';
@@ -105,14 +103,6 @@ const outlineButton: CSSProperties = {
   whiteSpace: 'nowrap',
 };
 
-function groupLabel(group: DomeryRepoGroup, t: Translate): string {
-  switch (group) {
-    case 'user': return t('groupUser');
-    case 'shared': return t('groupShared');
-    case 'market': return t('groupMarket');
-  }
-}
-
 function oauthTitle(status: DomeryOAuthStatus, t: Translate): string {
   switch (status) {
     case 'pending': return t('titleOAuthPending');
@@ -161,14 +151,6 @@ function PlatformLink({ url, t }: { url: string; t: Translate }) {
 function PlatformButton({ url, label }: { url: string; label: string }) {
   if (!url) return null;
   return <a style={outlineButton} href={url} target="_blank" rel="noreferrer">{label}</a>;
-}
-
-function artifactTypeLabel(type: DomeryArtifactType, t: Translate): string {
-  switch (type) {
-    case 'ppt': return t('artifactTypePpt');
-    case 'html': return t('artifactTypeHtml');
-    case 'illustration': return t('artifactTypeIllustration');
-  }
 }
 
 function inline(text: string): ReactNode[] {
@@ -262,12 +244,10 @@ function Markdown({ text }: { text: string }) {
 function MetaBody({
   meta,
   t,
-  onOpen,
   onPreview,
 }: {
   meta: DomeryMeta;
   t: Translate;
-  onOpen?: () => void;
   onPreview?: (target: ArtifactPreviewTarget) => void;
 }) {
   switch (meta.kind) {
@@ -291,121 +271,16 @@ function MetaBody({
         </div>}
       </div>;
 
-    case 'domery-repos': {
-      const counts = ([
-        ['user', meta.userCount],
-        ['shared', meta.sharedCount],
-        ['market', meta.marketCount ?? 0],
-      ] as const)
-        .filter(([, count]) => count > 0)
-        .map(([group, count]) => `${groupLabel(group, t)} ${count}`)
-        .join(' / ');
-      return <div>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-          <div style={muted}>
-            {t('reposTotal', { total: meta.total })}
-            {counts ? t('reposCounts', { counts }) : ''}
-            {meta.keyword ? t('reposKeyword', { keyword: meta.keyword }) : ''}
-            {meta.truncated ? t('reposTruncated') : ''}
-          </div>
-          {onOpen && <button type="button" style={button} onClick={onOpen}>{t('openInSidebar')}</button>}
-        </div>
-        {meta.repos.map((repo) => <div key={repo.id} style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>{repo.name} <span style={badge}>{groupLabel(repo.group, t)}</span></div>
-            {repo.description && <div style={muted}>{repo.description}</div>}
-            <div style={muted}>
-              {repo.items.length
-                ? repo.items.map((i) => i.name).join(t('itemSeparator'))
-                : t('noItems')}
-            </div>
-          </div>
-        </div>)}
-      </div>;
-    }
-
-    case 'domery-files':
-      return <div>
-        <div style={muted}>
-          {t('filesSession')} <span style={mono}>{meta.conversationId}</span>
-          {' · '}{t('filesTotal', { total: meta.total })}
-        </div>
-        {meta.files.length === 0 && <div style={muted}>{t('filesNone')}</div>}
-        {meta.files.map((file) => <div key={`${file.path}:${file.fileUrl}`} style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>{file.name}</div>
-            <div style={muted}>{file.path}</div>
-          </div>
-          {file.fileUrl
-            ? <a style={link} href={file.fileUrl} target="_blank" rel="noreferrer">{t('download')}</a>
-            : <span style={muted}>{t('noDownloadLink')}</span>}
-        </div>)}
-        <div style={{ ...muted, marginTop: 6 }}>{t('filesLinkHint')}</div>
-        <div style={{ marginTop: 8 }}><PlatformLink url={meta.platformUrl} t={t} /></div>
-      </div>;
-
-    case 'domery-upload':
-      return <div>
-        <div style={{ fontWeight: 600 }}>{meta.name || meta.fileName}</div>
-        {meta.name !== meta.fileName && <div style={muted}>{meta.fileName}</div>}
-        <div style={muted}>
-          {meta.targetRepoSpecified ? t('uploadToRepo') : t('uploadToSkills')}
-          {meta.sourceType ? ` · ${meta.sourceType}` : ''}
-        </div>
-        {meta.description && <div style={muted}>{meta.description}</div>}
-        <div style={{ marginTop: 8 }}>
-          <a style={outlineButton} href={KNOWLEDGE_PAGE_URL} target="_blank" rel="noreferrer">{t('viewKnowledgeBase')}</a>
-        </div>
-      </div>;
-
-    case 'domery-datasource':
-      return <div>
-        <div style={muted}>
-          {t('datasourceRepo')} <span style={mono}>{meta.repoId}</span>
-          {' · '}{t('datasourceCounts', { success: meta.successCount, fail: meta.failCount })}
-        </div>
-        {meta.successList.map((item) => <div key={`${item.tableId}:${item.itemId}`} style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>{item.tableId || t('unknownTable')}</div>
-            <div style={muted}>{t('itemIntroduced')}</div>
-          </div>
-          <div style={{ ...mono, ...muted, textAlign: 'right' }}>{item.itemId || '—'}</div>
-        </div>)}
-        {meta.failList.map((item) => <div key={`${item.tableId}:${item.errorMsg}`} style={row}>
-          <div>
-            <div style={{ fontWeight: 600 }}>{item.tableId || t('unknownTable')}</div>
-            <div style={{ color: 'var(--dsw-alias-state-error-primary)' }}>{item.errorMsg || t('registerFailed')}</div>
-          </div>
-        </div>)}
-        {meta.failCount > 0 && <div style={{ ...muted, marginTop: 6 }}>
-          {t('datasourceFailHint')}
-        </div>}
-      </div>;
-
-    case 'domery-ask':
-      return <div>
-        <div style={{ marginBottom: 6 }}>{meta.question}</div>
-        <div style={row}>
-          <span style={muted}>{meta.followup ? t('followup') : t('newConversation')}</span>
-          <span style={mono}>{meta.conversationId || t('pendingConversation')}</span>
-        </div>
-        {(meta.repoIds.length > 0 || meta.itemIds.length > 0) &&
-          <div style={muted}>
-            {t('askContext', { repos: meta.repoIds.length, items: meta.itemIds.length })}
-          </div>}
-        <div style={{ marginTop: 8 }}><PlatformLink url={meta.platformUrl} t={t} /></div>
-      </div>;
-
     case 'domery-artifact-request':
       return <div>
-        <div style={muted}>{t('artifactRequestMessage', { type: artifactTypeLabel(meta.artifactType, t) })}</div>
+        <div style={muted}>{t('artifactRequestMessage')}</div>
         <div style={{ marginTop: 8 }}><PlatformLink url={meta.platformUrl} t={t} /></div>
       </div>;
 
     case 'domery-artifact':
       return <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={badge}>{artifactTypeLabel(meta.artifactType, t)}</span>
+          <span style={badge}>{t('artifactTypeHtml')}</span>
           <span style={{ fontWeight: 600 }}>{meta.fileName || meta.sourcePath}</span>
         </div>
         {meta.sourcePath && meta.sourcePath !== meta.fileName && <>
@@ -418,7 +293,7 @@ function MetaBody({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
           {onPreview && meta.fileName && <button type="button" style={button} onClick={() => onPreview({
             conversationId: meta.conversationId,
-            artifactType: meta.artifactType,
+            artifactType: 'html',
             fileName: meta.fileName,
           })}>{t('artifactPreview')}</button>}
           {meta.platformUrl && <PlatformButton url={meta.platformUrl} label={t('artifactOpenInPlatform')} />}
@@ -455,21 +330,12 @@ function titleFor(meta: DomeryMeta, t: Translate): string {
   switch (meta.kind) {
     case 'domery-token': return t('titleToken');
     case 'domery-oauth': return oauthTitle(meta.status, t);
-    case 'domery-repos': return t('titleRepos', { total: meta.total });
-    case 'domery-ask': return meta.followup ? t('titleAskFollowup') : t('titleAskNew');
-    case 'domery-artifact-request':
-      return t('titleArtifactRequest', { type: artifactTypeLabel(meta.artifactType, t) });
+    case 'domery-artifact-request': return t('titleArtifactRequest');
     case 'domery-artifact':
       return t('titleArtifact', {
-        type: artifactTypeLabel(meta.artifactType, t),
+        type: t('artifactTypeHtml'),
         name: meta.fileName || meta.sourcePath,
       });
-    case 'domery-files': return t('titleFiles', { total: meta.total });
-    case 'domery-upload': return t('titleUpload', { name: meta.name || meta.fileName });
-    case 'domery-datasource': return t('titleDatasource', {
-      success: meta.successCount,
-      fail: meta.failCount,
-    });
     case 'domery-poll': return t('titlePoll', { status: pollStatusText(meta.status, t) });
     case 'domery-error': return t('titleError');
   }
@@ -479,10 +345,6 @@ function fallbackText(block: ToolCallViewProps['block']): string {
   if (!('content' in block)) return '';
   const first = block.content[0] as { text?: string } | undefined;
   return first?.text ?? '';
-}
-
-function canOpenList(meta: DomeryMeta): boolean {
-  return meta.kind === 'domery-repos';
 }
 
 type LocalizedToolCallViewProps = ToolCallViewProps & { t: Translate };
@@ -497,7 +359,6 @@ type ToolViewSlots = {
 
 function makeView(
   titleKey: string,
-  openList: (meta: DomeryMeta) => void,
   openPreview: (target: ArtifactPreviewTarget) => void,
 ) {
   return function DomeryToolView({ block, t }: LocalizedToolCallViewProps) {
@@ -519,7 +380,6 @@ function makeView(
       <MetaBody
         meta={meta}
         t={t}
-        onOpen={canOpenList(meta) ? () => openList(meta) : undefined}
         onPreview={openPreview}
       />
     </Shell>;
@@ -530,14 +390,9 @@ const VIEWS: { key: string; titleKey: string }[] = [
   { key: 'set_token', titleKey: 'toolSetToken' },
   { key: 'oauth_login', titleKey: 'toolOAuthLogin' },
   { key: 'oauth_login_wait', titleKey: 'toolOAuthWait' },
-  { key: 'list_repos', titleKey: 'toolListRepos' },
-  { key: 'ask', titleKey: 'toolAsk' },
-  { key: 'make_ppt', titleKey: 'toolMakePpt' },
   { key: 'make_html', titleKey: 'toolMakeHtml' },
-  { key: 'make_illustration_report', titleKey: 'toolMakeIllustrationReport' },
   { key: 'poll', titleKey: 'toolPoll' },
   { key: 'fetch_artifact', titleKey: 'toolFetchArtifact' },
-  { key: 'workspace_files', titleKey: 'toolWorkspaceFiles' },
 ];
 
 type ChatSnapshotLike = {
@@ -548,26 +403,21 @@ type ChatSnapshotLike = {
   } | undefined };
 };
 
-type KnowledgeTailProps = {
+type TurnTailProps = {
   turn: { turn: number };
   useChat: <T>(selector: (snapshot: ChatSnapshotLike) => T) => T;
   t: Translate;
-};
-
-type ListTurnTailProps = KnowledgeTailProps & {
-  openList: (meta: DomeryMeta) => void;
 };
 
 type TurnTailSlots = {
   inject(name: string, callback: () => () => void): () => void;
   register(
     options: { name: string; id: string; locale: string },
-    component: (props: KnowledgeTailProps) => ReactNode,
+    component: (props: TurnTailProps) => ReactNode,
   ): () => void;
 };
 
 type SidebarRightService = {
-  readonly mounted?: { getSnapshot(): string | undefined };
   openResource(address: string, options?: { kind?: string; params?: unknown }): void;
 };
 
@@ -622,16 +472,11 @@ type PluginActivationSlots = {
   ): () => void;
 };
 
-const LIST_TAB_ID = 'ai-html-dashboard/list-preview';
-const LIST_TAB_KIND = 'domery-list-preview';
-const LIST_RESOURCE_PREFIX = 'dsh-resource://domery-list/';
-const LIST_STORAGE_PREFIX = 'ai-html-dashboard.list.v1:';
-
-/** 从本轮 Chat 节点里找到最后一次指定类型的数据平台结果 meta。 */
+/** 从本轮 Chat 节点里找到最后一次 OAuth 结果 meta。 */
 function latestMeta(
   snapshot: ChatSnapshotLike,
   turnNumber: number,
-  kind: 'domery-repos' | 'domery-oauth',
+  kind: 'domery-oauth',
 ): unknown {
   const keys = snapshot.locations.getTurn(turnNumber);
   for (let index = keys.length - 1; index >= 0; index -= 1) {
@@ -666,48 +511,19 @@ function allMetasOfKind(
   return found;
 }
 
-/** 回答下方只显示摘要和右侧入口，具体条目放在右侧栏。 */
-function ListSummary({ meta, t, onOpen }: { meta: DomeryMeta; t: Translate; onOpen: () => void }) {
-  if (meta.kind === 'domery-repos') {
-    const counts = ([
-      ['user', meta.userCount],
-      ['shared', meta.sharedCount],
-      ['market', meta.marketCount ?? 0],
-      ] as const)
-        .filter(([, count]) => count > 0)
-        .map(([group, count]) => `${groupLabel(group, t)} ${count}`)
-        .join(' / ');
-    return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-      <div style={muted}>
-        {counts || t('reposListFallback')}
-        {meta.keyword ? t('reposKeyword', { keyword: meta.keyword }) : ''}
-      </div>
-      <button type="button" style={button} onClick={onOpen}>{t('openInSidebar')}</button>
-    </div>;
-  }
-  return null;
-}
-
-/** 回答结束后补充知识库 / OAuth 卡片，不受工作步骤折叠影响。 */
-function ListTurnTail({ turn, useChat, openList, t }: ListTurnTailProps) {
-  const reposRaw = useChat((snapshot) => latestMeta(snapshot, turn.turn, 'domery-repos'));
+/** 回答结束后补充 OAuth 卡片，不受工作步骤折叠影响。 */
+function AuthTurnTail({ turn, useChat, t }: TurnTailProps) {
   const oauthRaw = useChat((snapshot) => latestMeta(snapshot, turn.turn, 'domery-oauth'));
-  const repos = domeryMetaFrom(reposRaw);
   const oauth = domeryMetaFrom(oauthRaw);
-  if (repos?.kind !== 'domery-repos' && oauth?.kind !== 'domery-oauth') return null;
-  return <>
-    {repos?.kind === 'domery-repos' && <Shell title={titleFor(repos, t)}>
-      <ListSummary meta={repos} t={t} onOpen={() => openList(repos)} />
-    </Shell>}
-    {oauth?.kind === 'domery-oauth' && <Shell title={titleFor(oauth, t)}>
-      <MetaBody meta={oauth} t={t} />
-    </Shell>}
-  </>;
+  if (oauth?.kind !== 'domery-oauth') return null;
+  return <Shell title={titleFor(oauth, t)}>
+    <MetaBody meta={oauth} t={t} />
+  </Shell>;
 }
 
 type ArtifactMeta = Extract<DomeryMeta, { kind: 'domery-artifact' }>;
 
-type ArtifactsTailProps = KnowledgeTailProps & {
+type ArtifactsTailProps = TurnTailProps & {
   openPreview: (target: ArtifactPreviewTarget) => void;
 };
 
@@ -737,7 +553,7 @@ function ArtifactsTurnTail({ turn, useChat, openPreview, t }: ArtifactsTailProps
     {items.map((meta) => <div key={`${meta.conversationId}:${meta.fileName}`} style={row}>
       <div style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={badge}>{artifactTypeLabel(meta.artifactType, t)}</span>
+          <span style={badge}>{t('artifactTypeHtml')}</span>
           <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{meta.fileName || meta.sourcePath}</span>
         </div>
         {meta.sourcePath && meta.sourcePath !== meta.fileName &&
@@ -746,7 +562,7 @@ function ArtifactsTurnTail({ turn, useChat, openPreview, t }: ArtifactsTailProps
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <button type="button" style={button} onClick={() => openPreview({
           conversationId: meta.conversationId,
-          artifactType: meta.artifactType,
+          artifactType: 'html',
           fileName: meta.fileName,
         })}>{t('artifactPreview')}</button>
         {meta.platformUrl &&
@@ -766,71 +582,12 @@ function artifactTargetFromTab(info: SidebarTabInfo): ArtifactPreviewTarget | un
   const { conversationId, fileName, artifactType } = params;
   if (typeof conversationId !== 'string' || !conversationId) return undefined;
   if (typeof fileName !== 'string' || !fileName) return undefined;
-  if (artifactType !== 'ppt' && artifactType !== 'html' && artifactType !== 'illustration') return undefined;
-  return { conversationId, artifactType, fileName };
+  if (artifactType !== 'html') return undefined;
+  return { conversationId, artifactType: 'html', fileName };
 }
 
-type ArtifactPreviewState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'unavailable' }
-  | { status: 'html' }
-  | { status: 'slides'; slides: string[]; pageCount: number };
-
-type ArtifactPreviewPayload = {
-  mode?: unknown;
-  slides?: unknown;
-  pageCount?: unknown;
-  message?: unknown;
-};
-
 function ArtifactTabBody({ useTabInfo, t }: SidebarTabProps) {
-  const info = useTabInfo();
-  const target = artifactTargetFromTab(info);
-  const [state, setState] = useState<ArtifactPreviewState>({ status: 'loading' });
-
-  useEffect(() => {
-    if (!target) return undefined;
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-    void (async () => {
-      try {
-        const response = await fetch('/api/ai-html-dashboard/artifact/preview', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(target),
-          signal: controller.signal,
-        });
-        const payload = await response.json().catch(() => null) as ArtifactPreviewPayload | null;
-        if (!response.ok) {
-          throw new Error(typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`);
-        }
-        if (payload?.mode === 'html') {
-          setState({ status: 'html' });
-          return;
-        }
-        if (payload?.mode === 'slides') {
-          const slides = Array.isArray(payload.slides)
-            ? payload.slides.filter((slide): slide is string => typeof slide === 'string')
-            : [];
-          setState({
-            status: 'slides',
-            slides,
-            pageCount: typeof payload.pageCount === 'number' ? payload.pageCount : slides.length,
-          });
-          return;
-        }
-        setState({ status: 'unavailable' });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setState({
-          status: 'error',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    })();
-    return () => controller.abort();
-  }, [target?.conversationId, target?.fileName, target?.artifactType]);
+  const target = artifactTargetFromTab(useTabInfo());
 
   if (!target) {
     return <div style={{ boxSizing: 'border-box', height: '100%', padding: 16, ...muted }}>
@@ -857,30 +614,13 @@ function ArtifactTabBody({ useTabInfo, t }: SidebarTabProps) {
       <a style={outlineButton} href={platformUrl} target="_blank" rel="noreferrer">{t('artifactOpenInPlatform')}</a>
     </div>
     <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-      {state.status === 'loading' && <div style={{ padding: 16, ...muted }}>{t('previewLoading')}</div>}
-      {state.status === 'error' && <div style={{ padding: 16, ...muted }}>{state.message}</div>}
-      {state.status === 'unavailable' && <div style={{ padding: 16, ...muted }}>
-        {t('previewUnavailable')}
-        <div style={{ marginTop: 8 }}>
-          <a style={outlineButton} href={platformUrl} target="_blank" rel="noreferrer">{t('artifactOpenInPlatform')}</a>
-        </div>
-      </div>}
-      {state.status === 'html' && <iframe
+      <iframe
         title={target.fileName}
         src={htmlSrc}
         sandbox="allow-scripts allow-popups allow-forms"
         referrerPolicy="no-referrer"
         style={{ width: '100%', height: '100%', border: 0, display: 'block', background: '#fff' }}
-      />}
-      {state.status === 'slides' && <div style={{ boxSizing: 'border-box', height: '100%', overflowY: 'auto', padding: 12 }}>
-        {state.slides.length === 0 && <div style={muted}>{t('previewSlidesFailed')}</div>}
-        {state.slides.map((slide, index) => <img
-          key={`${index}:${slide.length}`}
-          src={slide}
-          alt={t('previewSlideAlt', { index: index + 1 })}
-          style={{ display: 'block', width: '100%', height: 'auto', marginBottom: 10, borderRadius: 8, border: '1px solid var(--dsw-alias-border-l1)' }}
-        />)}
-      </div>}
+      />
     </div>
   </div>;
 }
@@ -888,72 +628,6 @@ function ArtifactTabBody({ useTabInfo, t }: SidebarTabProps) {
 function ArtifactTabTitle({ useTabInfo, t }: SidebarTabProps) {
   const target = artifactTargetFromTab(useTabInfo());
   return <span title={target?.fileName}>{target?.fileName || t('artifactPreview')}</span>;
-}
-
-function savedListMeta(address: string): DomeryMeta | undefined {
-  try {
-    if (typeof localStorage === 'undefined') return undefined;
-    const raw = localStorage.getItem(LIST_STORAGE_PREFIX + address);
-    return raw ? domeryMetaFrom(JSON.parse(raw)) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function listMetaFromTab(info: SidebarTabInfo): DomeryMeta | undefined {
-  const { address, params } = info.tab.navigation;
-  return domeryMetaFrom(params) ?? savedListMeta(address);
-}
-
-function isRemovedAgentTab(info: SidebarTabInfo): boolean {
-  const isAgentMeta = (value: unknown): boolean =>
-    value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'domery-agents';
-  if (isAgentMeta(info.tab.navigation.params)) return true;
-  try {
-    if (typeof localStorage === 'undefined') return false;
-    const raw = localStorage.getItem(LIST_STORAGE_PREFIX + info.tab.navigation.address);
-    return raw !== null && isAgentMeta(JSON.parse(raw));
-  } catch {
-    return false;
-  }
-}
-
-function ListTabBody({ useTabInfo, t }: SidebarTabProps) {
-  const info = useTabInfo();
-  const removedAgentTab = isRemovedAgentTab(info);
-  useEffect(() => {
-    if (!removedAgentTab) return;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem(LIST_STORAGE_PREFIX + info.tab.navigation.address);
-      }
-    } catch {
-      // 忽略清理失败，标签仍会关闭。
-    }
-    info.tab.actions?.close();
-  }, [removedAgentTab, info.tab.actions, info.tab.navigation.address]);
-  if (removedAgentTab) return null;
-  const meta = listMetaFromTab(info);
-  if (meta?.kind !== 'domery-repos') {
-    return <div style={{ boxSizing: 'border-box', height: '100%', padding: 16, ...muted }}>
-      {t('listStale')}
-    </div>;
-  }
-  return <div style={{ boxSizing: 'border-box', height: '100%', overflowY: 'auto', padding: 16 }}>
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-      <div style={{ fontWeight: 600 }}>{t('listTitle')}</div>
-      <a style={outlineButton} href={KNOWLEDGE_PAGE_URL} target="_blank" rel="noreferrer">{t('viewKnowledgeBase')}</a>
-    </div>
-    <Shell title={titleFor(meta, t)}>
-      <MetaBody meta={meta} t={t} />
-    </Shell>
-  </div>;
-}
-
-function ListTabTitle({ useTabInfo, t }: SidebarTabProps) {
-  const meta = listMetaFromTab(useTabInfo());
-  if (meta?.kind === 'domery-repos') return <span>{t('tabTitleCount', { total: meta.total })}</span>;
-  return <span>{t('tabTitle')}</span>;
 }
 
 type DomeryLoginStatus = 'signed_in' | 'signed_out' | 'pending' | 'failed' | 'expired';
@@ -1372,21 +1046,6 @@ export function apply(ctx: ClientContext): void {
     return () => { unsubscribe?.(); };
   }, 'ai-html-dashboard.locale-report');
 
-  const openList = (meta: DomeryMeta) => {
-    if (meta.kind !== 'domery-repos') return;
-    const sessionId = sidebarRight.mounted?.getSnapshot?.();
-    if (!sessionId) return;
-    const address = `${LIST_RESOURCE_PREFIX}repos/${encodeURIComponent(sessionId)}`;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(LIST_STORAGE_PREFIX + address, JSON.stringify(meta));
-      }
-    } catch {
-      // 本地存储不可用时仍用导航参数打开。
-    }
-    sidebarRight.openResource(address, { kind: LIST_TAB_KIND, params: meta });
-  };
-
   const openPreview = (target: ArtifactPreviewTarget) => {
     if (!target.conversationId || !target.fileName) return;
     const address = `${ARTIFACT_RESOURCE_PREFIX}${encodeURIComponent(target.conversationId)}`
@@ -1399,7 +1058,7 @@ export function apply(ctx: ClientContext): void {
     for (const view of VIEWS) {
       yield toolViewSlots.register(
         { name: 'tool.call.toolview', key: view.key, locale: LOCALE_NAMESPACE },
-        makeView(view.titleKey, openList, openPreview),
+        makeView(view.titleKey, openPreview),
       );
     }
   });
@@ -1410,10 +1069,10 @@ export function apply(ctx: ClientContext): void {
   slots.inject('conversation.chat.turnTail', () => slots.register(
     {
       name: 'conversation.chat.turnTail',
-      id: 'ai-html-dashboard/lists',
+      id: 'ai-html-dashboard/auth',
       locale: LOCALE_NAMESPACE,
     },
-    (props: KnowledgeTailProps) => <ListTurnTail {...props} openList={openList} />,
+    (props: TurnTailProps) => <AuthTurnTail {...props} />,
   ));
   slots.inject('conversation.chat.turnTail', () => slots.register(
     {
@@ -1421,15 +1080,9 @@ export function apply(ctx: ClientContext): void {
       id: 'ai-html-dashboard/artifacts',
       locale: LOCALE_NAMESPACE,
     },
-    (props: KnowledgeTailProps) => <ArtifactsTurnTail {...props} openPreview={openPreview} />,
+    (props: TurnTailProps) => <ArtifactsTurnTail {...props} openPreview={openPreview} />,
   ));
 
-  ctx.effect(() => sidebarRightTabs.register({
-    id: LIST_TAB_ID,
-    kind: LIST_TAB_KIND,
-    patterns: [`${LIST_RESOURCE_PREFIX}**`],
-    title: () => boundT('tabTitle'),
-  }), 'ai-html-dashboard.sidebar-tabs');
   ctx.effect(() => sidebarRightTabs.register({
     id: ARTIFACT_TAB_ID,
     kind: ARTIFACT_TAB_KIND,
@@ -1440,14 +1093,6 @@ export function apply(ctx: ClientContext): void {
 
   // `sidebar.right.pane.tab` 同样是 DSH 0.3 的 slot，插件本地类型尚未声明。
   const sidebarSlots = ctx.slots as unknown as SidebarSlots;
-  sidebarSlots.inject('sidebar.right.pane.tab', () => sidebarSlots.register(
-    { name: 'sidebar.right.pane.tab', key: LIST_TAB_ID, locale: LOCALE_NAMESPACE },
-    ListTabBody,
-  ));
-  sidebarSlots.inject('sidebar.right.pane.tab.title', () => sidebarSlots.register(
-    { name: 'sidebar.right.pane.tab.title', key: LIST_TAB_ID, locale: LOCALE_NAMESPACE },
-    ListTabTitle,
-  ));
   sidebarSlots.inject('sidebar.right.pane.tab', () => sidebarSlots.register(
     { name: 'sidebar.right.pane.tab', key: ARTIFACT_TAB_ID, locale: LOCALE_NAMESPACE },
     ArtifactTabBody,

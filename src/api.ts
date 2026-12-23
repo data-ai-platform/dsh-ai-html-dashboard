@@ -3,10 +3,8 @@ import { classifyMessage, sslFromReason, type ApiErrorKind } from './fragment.ts
 
 export interface DomeryClientConfig {
   apiUrl: string;
-  fileUploadUrl?: string;
   token: string;
   timeoutMs: number;
-  fileUploadTimeoutMs?: number;
 }
 
 export type DomeryResult = {
@@ -32,62 +30,15 @@ export class DomeryApiError extends Error {
 
 export interface NewConversationParams {
   content: string;
-  repo_info?: { type: 'table_repo' | 'table_knowledge'; values: string[] }[];
   conversation_id?: string;
 }
 
-export interface UploadFileContent {
-  fileName: string;
-  bytes: Uint8Array;
-  contentType?: string;
-}
-
-export interface FileUploadParams {
-  repoId?: string;
-  name?: string;
-  description?: string;
-}
-
-export type DatasourceType = 'MYSQL' | 'STARROCKS' | 'CLICKHOUSE' | 'POSTGRESQL';
-export type ServiceDiscoveryType = 'IP_PORT' | 'NAME_SERVICE';
-
-export interface DatasourceConfig {
-  datasourceType: DatasourceType;
-  serviceDiscoveryType: ServiceDiscoveryType;
-  name: string;
-  database: string;
-  userName: string;
-  password: string;
-  ip?: string;
-  port?: number;
-  namespace?: string;
-  location?: string;
-  dataCharset?: string;
-  heterogeneous?: boolean;
-}
-
-export interface DatasourceTable {
-  tableId: string;
-  name?: string;
-  description?: string;
-  tableStorageType?: string;
-  tableStorageGranularity?: string;
-}
-
-export interface DatasourceRegisterParams {
-  repoId: string;
-  datasourceConnectionId?: number;
-  datasourceConfig?: DatasourceConfig;
-  tables: DatasourceTable[];
-}
-
 export interface DomeryApi {
-  repoList(): Promise<DomeryResult>;
   newConversation(params: NewConversationParams): Promise<DomeryResult>;
   listMessages(conversationId: string): Promise<DomeryResult>;
   workspaceFiles(conversationId: string): Promise<DomeryResult>;
-  datasourceRegister(params: DatasourceRegisterParams): Promise<DomeryResult>;
-  uploadFile(file: UploadFileContent, params?: FileUploadParams): Promise<DomeryResult>;
+  /** 仅用于校验 token 是否仍有效，不对外暴露知识库能力。 */
+  verifyToken(): Promise<DomeryResult>;
 }
 
 export function makeDomeryApi(
@@ -170,31 +121,7 @@ export function makeDomeryApi(
     }, config.timeoutMs);
   }
 
-  function uploadFile(file: UploadFileContent, params: FileUploadParams = {}): Promise<DomeryResult> {
-    const form = new FormData();
-    form.append(
-      'file',
-      new Blob([file.bytes], { type: file.contentType ?? 'application/octet-stream' }),
-      file.fileName,
-    );
-    if (params.repoId) form.append('repoId', params.repoId);
-    if (params.name) form.append('name', params.name);
-    if (params.description) form.append('description', params.description);
-    return post(
-      config.fileUploadUrl || config.apiUrl,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.token}`,
-        },
-        body: form,
-      },
-      config.fileUploadTimeoutMs ?? config.timeoutMs,
-    );
-  }
-
   return {
-    repoList: () => request('repo_list', {}),
     newConversation: (params) => request('new', params as unknown as Record<string, unknown>),
     listMessages: (conversationId) => request('list', {
       conversation_id: conversationId,
@@ -203,10 +130,6 @@ export function makeDomeryApi(
     workspaceFiles: (conversationId) => request('workspace_files', {
       conversation_id: conversationId,
     }),
-    datasourceRegister: (params) => request(
-      'datasource_register',
-      params as unknown as Record<string, unknown>,
-    ),
-    uploadFile,
+    verifyToken: () => request('repo_list', {}),
   };
 }

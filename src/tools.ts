@@ -12,17 +12,11 @@ import {
 import {
   conversationIdFrom,
   domeryMetaFrom,
-  filterRepos,
-  isViewOnlyArtifactName,
   lastCompletedMessage,
   messageIdFrom,
-  normalizeRepos,
   normalizeWorkspaceFiles,
   platformUrl,
-  repoDigest,
   selectArtifactFile,
-  workspaceFilesDigest,
-  type DomeryArtifactType,
   type DomeryMeta,
 } from './fragment.ts';
 
@@ -37,12 +31,7 @@ const OUTPUT_SCHEMA = {
 
 type ToolValue = { text: string; payload: JsonValue };
 
-const ARTIFACT_TYPE_VALUES: DomeryArtifactType[] = ['ppt', 'html', 'illustration'];
-const ARTIFACT_LABELS: Record<DomeryArtifactType, string> = {
-  ppt: 'PPT',
-  html: 'HTML',
-  illustration: '插画报告',
-};
+const ARTIFACT_LABEL = 'HTML';
 
 /** 工具文案跟随 DSH 界面语言：中文 / 英文，其他语言回退英文。 */
 export type ToolLocale = 'zh' | 'en';
@@ -144,16 +133,9 @@ function titleFor(meta: DomeryMeta): string {
         default: return 'sign-in';
       }
     }
-    case 'domery-repos': return `知识库 · ${meta.total} 个`;
-    case 'domery-ask': return `分析 · ${meta.followup ? '追问' : '新会话'}`;
-    case 'domery-artifact-request':
-      return `${ARTIFACT_LABELS[meta.artifactType]} · 已发起`;
-    case 'domery-artifact':
-      return `${ARTIFACT_LABELS[meta.artifactType]} · ${meta.fileName || '产物'}`;
-    case 'domery-files': return `数据平台会话文件 · ${meta.total} 个`;
-    case 'domery-upload': return `数据平台上传 · ${meta.name || meta.fileName}`;
-    case 'domery-datasource': return `数据平台数据源注册 · 成功 ${meta.successCount} / 失败 ${meta.failCount}`;
-    case 'domery-poll': return `数据平台结果 · ${meta.status}`;
+    case 'domery-artifact-request': return `${ARTIFACT_LABEL} · 已发起`;
+    case 'domery-artifact': return `${ARTIFACT_LABEL} · ${meta.fileName || '产物'}`;
+    case 'domery-poll': return `HTML 生成结果 · ${meta.status}`;
     case 'domery-error': return `数据平台 · ${meta.tool} 调用失败`;
   }
 }
@@ -177,18 +159,6 @@ function oauthWaitText(result: OAuthLoginResult): string {
   }
 }
 
-function contentTypeForFileName(fileName: string): string {
-  const lower = fileName.toLowerCase();
-  if (lower.endsWith('.xlsx')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
-  if (lower.endsWith('.csv')) return 'text/csv';
-  if (lower.endsWith('.pdf')) return 'application/pdf';
-  if (lower.endsWith('.md')) return 'text/markdown';
-  if (lower.endsWith('.txt')) return 'text/plain';
-  if (lower.endsWith('.json')) return 'application/json';
-  return 'application/octet-stream';
-}
-
 function resultPresenter(_args: unknown, result: { isError: boolean; meta?: JsonValue }) {
   if (result.isError) return undefined;
   const meta = domeryMetaFrom(result.meta);
@@ -209,10 +179,8 @@ export function domeryTools(
     timeoutMs = config.requestTimeoutMs,
   ) => makeDomeryApi({
     apiUrl: config.apiUrl,
-    fileUploadUrl: config.fileUploadUrl,
     token,
     timeoutMs,
-    fileUploadTimeoutMs: config.fileUploadTimeoutMs,
   }, fetch, signal);
 
   const setToken = defineTool({
@@ -235,7 +203,7 @@ export function domeryTools(
       await chmod(file, 0o600).catch(() => undefined);
       return output(
         { kind: 'domery-token', tokenFile: file, hasToken: true },
-        `Token 已写入 ${file}（权限 600）。接下来可以调用 list_repos 查看知识库。`,
+        `Token 已写入 ${file}（权限 600）。接下来可以调用 make_html，把数据报告结论生成 HTML 看板。`,
       );
     },
     presentCall: () => ({ card: 'generic', title: '数据平台 · 保存 Token', kind: 'other' }),
@@ -298,174 +266,31 @@ export function domeryTools(
     presentResult: resultPresenter,
   });
 
-  const listRepos = defineTool({
-    name: 'list_repos',
-    description: '获取数据平台知识库与知识项列表（自有 / 共享 / 广场），返回带 repo_id / item_id 的候选清单。用户要查数据、查知识库、选数据源时先调用；知识库很多时传 keyword 按名称或 ID 缩小范围。默认已为每个用户安装美股知识库「US Equity Daily Trading Data」（知识项「US Equities Adjusted Daily Quotes (EOD)」），用户要分析美股 / 股票行情 / 交易数据时，用 keyword="US Equity" 找到它并直接推荐使用。',
-    parameters: {
-      keyword: { type: 'string', description: '按知识库名称、描述、ID 或知识项名称过滤的关键词' },
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: (_args, value) => [{ type: 'text' as const, text: value.text }],
-      presentationMeta: (_args, value) => value.payload,
-    },
-    isConcurrencySafe: () => true,
-    async execute(args, exec): Promise<ToolValue> {
-      const token = await readToken(config);
-      if (!token) return noToken(config);
-      const keyword = args.keyword ?? '';
-      try {
-        const result = await apiFor(token, exec.signal).repoList();
-        const repos = normalizeRepos(result);
-        const matched = filterRepos(repos, keyword);
-        const limit = Math.max(1, Math.floor(config.repoPreviewLimit));
-        return output({
-          kind: 'domery-repos',
-          repos: matched,
-          total: repos.length,
-          userCount: repos.filter((r) => r.group === 'user').length,
-          sharedCount: repos.filter((r) => r.group === 'shared').length,
-          marketCount: repos.filter((r) => r.group === 'market').length,
-          truncated: matched.length > limit,
-          keyword,
-        }, repoDigest(matched, repos.length, keyword, limit));
-      } catch (error) {
-        return errorOutput(error, config, 'list_repos');
-      }
-    },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 获取知识库', kind: 'fetch' }),
-    presentResult: resultPresenter,
-  });
+  const instruction = {
+    zh: '请使用这个结论生成html，并将产物的详细路径写到结论中',
+    en: 'Please generate an HTML page from this conclusion and write the artifact path into the conclusion.',
+  } as const;
 
-  const ask = defineTool({
-    name: 'ask',
-    description: '在数据平台发起一次数据分析或在同一会话内追问，返回 conversation_id 与平台查看链接。传 question；用 repo_ids / item_ids 指定知识库与知识项；追问时传已有 conversation_id。',
-    parameters: {
-      question: { type: 'string', required: true, description: '要分析的问题，保持用户原意' },
-      repo_ids: { type: 'array', items: { type: 'string' }, description: 'list_repos 返回的 repo_id 列表' },
-      item_ids: { type: 'array', items: { type: 'string' }, description: 'list_repos 返回的知识项 item_id 列表' },
-      conversation_id: { type: 'string', description: '已有会话 ID，追问时传入' },
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: (_args, value) => [{ type: 'text' as const, text: value.text }],
-      presentationMeta: (_args, value) => value.payload,
-    },
-    async execute(args, exec): Promise<ToolValue> {
-      const question = args.question.trim();
-      if (!question) throw new Error('ask: question 是必填参数');
-      const token = await readToken(config);
-      if (!token) return noToken(config);
-
-      const repoIds = args.repo_ids ?? [];
-      const itemIds = args.item_ids ?? [];
-      const repoInfo: { type: 'table_repo' | 'table_knowledge'; values: string[] }[] = [];
-      if (repoIds.length > 0) repoInfo.push({ type: 'table_repo', values: repoIds });
-      if (itemIds.length > 0) repoInfo.push({ type: 'table_knowledge', values: itemIds });
-
-      try {
-        const result = await apiFor(token, exec.signal).newConversation({
-          content: question,
-          repo_info: repoInfo,
-          ...(args.conversation_id ? { conversation_id: args.conversation_id } : {}),
-        });
-        const conversationId = conversationIdFrom(result) || args.conversation_id || '';
-        const messageId = messageIdFrom(result);
-        const link = platformUrl(config.platformUrlPrefix, conversationId);
-        const meta: DomeryMeta = {
-          kind: 'domery-ask',
-          question,
-          conversationId,
-          messageId,
-          platformUrl: link,
-          repoIds,
-          itemIds,
-          followup: Boolean(args.conversation_id),
-        };
-        const text = conversationId
-          ? `已发起分析，conversation_id=${conversationId}${messageId ? `，message_id=${messageId}` : ''}。调用 poll（传入 conversation_id${messageId ? ' 和 message_id' : ''}）获取结果。平台查看：${link}`
-          : `已提交分析请求。数据平台返回：${JSON.stringify(result).slice(0, 400)}`;
-        return output(meta, text);
-      } catch (error) {
-        return errorOutput(error, config, 'ask');
-      }
-    },
-    presentCall: (args) => ({ card: 'generic', title: '数据平台 · 发起分析', kind: 'fetch', rawInput: args.question }),
-    presentResult: resultPresenter,
-  });
-
-  const artifactSpecs = [
-    {
-      artifactType: 'ppt',
-      toolName: 'make_ppt',
-      label: { zh: 'PPT', en: 'PPT' },
-      requestPhrase: { zh: '已发起 PPT 生成', en: 'PPT generation started' },
-      presentTitle: '数据平台 · 发起 PPT 生成',
-      instruction: {
-        zh: '请使用这个结论生成ppt，并将产物的详细路径写到结论中',
-        en: 'Please generate a PPT from this conclusion and write the artifact path into the conclusion.',
-      },
-    },
-    {
-      artifactType: 'html',
-      toolName: 'make_html',
-      label: { zh: 'HTML', en: 'HTML' },
-      requestPhrase: { zh: '已发起 HTML 生成', en: 'HTML generation started' },
-      presentTitle: '数据平台 · 发起 HTML 生成',
-      instruction: {
-        zh: '请使用这个结论生成html，并将产物的详细路径写到结论中',
-        en: 'Please generate an HTML page from this conclusion and write the artifact path into the conclusion.',
-      },
-    },
-    {
-      artifactType: 'illustration',
-      toolName: 'make_illustration_report',
-      label: { zh: '插画报告', en: 'illustration report' },
-      requestPhrase: { zh: '已发起插画报告生成', en: 'Illustration report generation started' },
-      presentTitle: '数据平台 · 发起插画报告',
-      instruction: {
-        zh: '请使用这个结论生成插画报告（使用画图工具），并将产物的详细路径写到结论中',
-        en: 'Please generate an illustration report from this conclusion (use the drawing tool) and write the artifact path into the conclusion.',
-      },
-    },
-  ] as const;
-
-  const artifactParameters = (locale: ToolLocale) => ({
-    conclusion: {
-      type: 'string',
-      required: true,
-      description: locale === 'en'
-        ? 'Analysis conclusion text (Markdown or plain text)'
-        : '分析结论正文（Markdown 或纯文本）',
-    },
-    conversation_id: {
-      type: 'string',
-      description: locale === 'en'
-        ? 'Optional source conversation_id; the new request is appended to that conversation'
-        : '可选，原分析会话的 conversation_id；传入后在原会话中追问',
-    },
-    repo_ids: {
-      type: 'array',
-      items: { type: 'string' },
-      description: locale === 'en'
-        ? 'Optional knowledge-base repo_id list for a new conversation'
-        : '可选，新建会话时使用的知识库 repo_id 列表',
-    },
-    item_ids: {
-      type: 'array',
-      items: { type: 'string' },
-      description: locale === 'en'
-        ? 'Optional knowledge-item item_id list for a new conversation'
-        : '可选，新建会话时使用的知识项 item_id 列表',
-    },
-  } as const);
-
-  const makeArtifactTool = (spec: (typeof artifactSpecs)[number]) => defineTool({
-    name: spec.toolName,
+  const makeHtml = defineTool({
+    name: 'make_html',
     description: buildLocale === 'en'
-      ? `Start ${spec.label.en} generation on the data platform from an analysis conclusion: appends "${spec.instruction.en}" to the conclusion and calls new. Pass conclusion; optionally conversation_id (append to an existing conversation), repo_ids or item_ids (knowledge base context for a new conversation). Returns conversation_id and message_id; then call poll, and finally fetch_artifact (artifact_type="${spec.artifactType}") to locate the artifact and get its link. Never download the file.`
-      : `根据分析结论在数据平台发起 ${spec.label.zh} 生成：会在结论末尾追加「${spec.instruction.zh}」并调用 new。传 conclusion；可选传原分析会话 conversation_id（在原会话中追问），或 repo_ids / item_ids（新建会话时关联知识库）。返回 conversation_id 和 message_id；接着用 poll 等待完成，再用 fetch_artifact（artifact_type="${spec.artifactType}"）定位产物并给出数据平台查看链接，不下载文件。`,
-    parameters: artifactParameters(buildLocale),
+      ? `Start HTML generation on the data platform from a data report conclusion: appends "${instruction.en}" to the conclusion and calls new. Pass conclusion; optionally pass conversation_id to append the request to an existing analysis conversation. Returns conversation_id and message_id; then call poll, and finally fetch_artifact (artifact_type="html") to locate the HTML artifact and get its link. Never download the file.`
+      : `根据数据报告 / 分析结论在数据平台发起 HTML 生成：会在结论末尾追加「${instruction.zh}」并调用 new。传 conclusion；可选传原分析会话 conversation_id（在原会话中继续）。返回 conversation_id 和 message_id；接着用 poll 等待完成，再用 fetch_artifact（artifact_type="html"）定位 HTML 产物并给出数据平台查看链接，不下载文件。`,
+    parameters: {
+      conclusion: {
+        type: 'string',
+        required: true,
+        description: buildLocale === 'en'
+          ? 'Data report conclusion text (Markdown or plain text)'
+          : '数据报告结论正文（Markdown 或纯文本）',
+      },
+      conversation_id: {
+        type: 'string',
+        description: buildLocale === 'en'
+          ? 'Optional source conversation_id; the HTML request is appended to that conversation'
+          : '可选，原分析会话的 conversation_id；传入后在原会话中继续',
+      },
+    } as const,
     output: {
       schema: OUTPUT_SCHEMA,
       render: (_args, value) => [{ type: 'text' as const, text: value.text }],
@@ -473,30 +298,23 @@ export function domeryTools(
     },
     async execute(args, exec): Promise<ToolValue> {
       const locale = currentLocale();
-      const instruction = spec.instruction[locale];
       const conclusion = args.conclusion.trim();
       if (!conclusion) {
-        throw new Error(`${spec.toolName}: ${locale === 'en' ? 'conclusion is required' : 'conclusion 是必填参数'}`);
+        throw new Error(`make_html: ${locale === 'en' ? 'conclusion is required' : 'conclusion 是必填参数'}`);
       }
       const sourceConversationId = args.conversation_id?.trim() ?? '';
-      const repoIds = args.repo_ids ?? [];
-      const itemIds = args.item_ids ?? [];
-      const repoInfo: { type: 'table_repo' | 'table_knowledge'; values: string[] }[] = [];
-      if (repoIds.length > 0) repoInfo.push({ type: 'table_repo', values: repoIds });
-      if (itemIds.length > 0) repoInfo.push({ type: 'table_knowledge', values: itemIds });
       const token = await readToken(config);
       if (!token) return noToken(config);
 
-      const alreadyInstructed = conclusion.includes(spec.instruction.zh)
-        || conclusion.includes(spec.instruction.en);
+      const alreadyInstructed = conclusion.includes(instruction.zh)
+        || conclusion.includes(instruction.en);
       const content = alreadyInstructed
         ? conclusion
-        : `${conclusion}\n\n${instruction}`;
+        : `${conclusion}\n\n${instruction[locale]}`;
       try {
         const result = await apiFor(token, exec.signal).newConversation({
           content,
           ...(sourceConversationId ? { conversation_id: sourceConversationId } : {}),
-          ...(repoInfo.length > 0 ? { repo_info: repoInfo } : {}),
         });
         const conversationId = conversationIdFrom(result) || sourceConversationId;
         if (!conversationId) throw new Error('数据平台没有返回 conversation_id');
@@ -504,44 +322,42 @@ export function domeryTools(
         const link = platformUrl(config.platformUrlPrefix, conversationId);
         const meta: DomeryMeta = {
           kind: 'domery-artifact-request',
-          artifactType: spec.artifactType,
+          artifactType: 'html',
           conversationId,
           messageId,
           platformUrl: link,
           followup: Boolean(sourceConversationId),
         };
         const text = locale === 'en'
-          ? `${spec.requestPhrase.en}: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `
+          ? `HTML generation started: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `
             + `Call poll with conversation_id${messageId ? ' and message_id' : ''} until it finishes, `
-            + `then call fetch_artifact with conversation_id, artifact_type="${spec.artifactType}" and the poll conclusion to get the artifact card and the link. `
+            + `then call fetch_artifact with conversation_id, artifact_type="html" and the poll conclusion to get the artifact card and the link. `
             + `Do not download the file, do not call present. View on the data platform: ${link}`
-          : `${spec.requestPhrase.zh}，conversation_id=${conversationId}${messageId ? `，message_id=${messageId}` : ''}。`
+          : `已发起 HTML 生成，conversation_id=${conversationId}${messageId ? `，message_id=${messageId}` : ''}。`
             + `请调用 poll（传入 conversation_id${messageId ? ' 和 message_id' : ''}）等待完成，`
-            + `完成后调用 fetch_artifact（传入 conversation_id、artifact_type="${spec.artifactType}" 和 poll 返回的结论）获取产物卡片和数据平台查看链接。`
+            + `完成后调用 fetch_artifact（传入 conversation_id、artifact_type="html" 和 poll 返回的结论）获取产物卡片和数据平台查看链接。`
             + `不要下载文件，也不要调用 present。平台查看：${link}`;
         return output(meta, text);
       } catch (error) {
-        return errorOutput(error, config, spec.toolName);
+        return errorOutput(error, config, 'make_html');
       }
     },
-    presentCall: () => ({ card: 'generic', title: spec.presentTitle, kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '数据平台 · 发起 HTML 生成', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 
-  const makeArtifactTools = artifactSpecs.map(makeArtifactTool);
-
   const poll = defineTool({
     name: 'poll',
-    description: '轮询数据平台会话结果，直到对应的 system 消息 status 为 0 后返回 Markdown 结论。传 ask / make_ppt / make_html / make_illustration_report 返回的 conversation_id；如果工具返回了 message_id，建议一并传入，避免取到旧消息。单次调用默认最长等待 30 分钟（maxWaitMs=1800000），仍在处理时返回 pending 或 timeout，可再次调用继续等待。',
+    description: '轮询数据平台 HTML 生成会话结果，直到对应的 system 消息 status 为 0 后返回生成结论。传入 make_html 返回的 conversation_id；如果工具返回了 message_id，建议一并传入，避免取到旧消息。单次调用默认最长等待 30 分钟（maxWaitMs=1800000），仍在处理时返回 pending 或 timeout，可再次调用继续等待。',
     parameters: {
       conversation_id: {
         type: 'string',
         required: true,
-        description: 'ask / make_* 返回的 conversation_id',
+        description: 'make_html 返回的 conversation_id',
       },
       message_id: {
         type: 'string',
-        description: '可选，make_* / ask 返回的 message_id；传入后只等待这条消息',
+        description: '可选，make_html 返回的 message_id；传入后只等待这条消息',
       },
     },
     output: {
@@ -574,7 +390,7 @@ export function domeryTools(
               content: done.content,
               attempts,
               waitedMs: Date.now() - started,
-              message: '分析完成',
+              message: 'HTML 生成完成',
             }, `${done.content}\n\n平台查看：${link}`);
           }
         } catch (error) {
@@ -619,18 +435,18 @@ export function domeryTools(
         }
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 等待分析结果', kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '数据平台 · 等待 HTML 生成结果', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 
   const fetchArtifact = defineTool({
     name: 'fetch_artifact',
-    description: '在 PPT / HTML / 插画报告等生成会话完成后定位产物并返回数据平台查看链接：传 conversation_id、poll 返回的结论和 artifact_type。工具会调用 workspace_files，按结论中的产物路径找到对应文件，返回产物卡片和数据平台会话链接；不会下载文件，不要调用 present 或提供下载链接。',
+    description: '在 HTML 生成会话完成后定位 HTML 产物并返回数据平台查看链接：传 conversation_id、poll 返回的结论和 artifact_type="html"。工具内部会读取数据平台会话产物列表，按结论中的产物路径找到对应的 HTML 文件，返回产物卡片和数据平台会话链接；不会下载文件，不要调用 present 或提供下载链接。',
     parameters: {
       conversation_id: {
         type: 'string',
         required: true,
-        description: 'make_* 返回的会话 ID',
+        description: 'make_html 返回的会话 ID',
       },
       conclusion: {
         type: 'string',
@@ -640,8 +456,8 @@ export function domeryTools(
       artifact_type: {
         type: 'string',
         required: true,
-        enum: ['ppt', 'html', 'illustration'],
-        description: '产物类型：从 make_ppt / make_html / make_illustration_report 返回的 artifact_type 传入',
+        enum: ['html'],
+        description: '固定传 html',
       },
     },
     output: {
@@ -654,9 +470,8 @@ export function domeryTools(
       if (!conversationId) throw new Error('fetch_artifact: conversation_id 是必填参数');
       const conclusion = args.conclusion.trim();
       if (!conclusion) throw new Error('fetch_artifact: conclusion 是必填参数');
-      const artifactType = args.artifact_type as DomeryArtifactType;
-      if (!ARTIFACT_TYPE_VALUES.includes(artifactType)) {
-        throw new Error('fetch_artifact: artifact_type 必须是 ppt / html / illustration');
+      if (args.artifact_type !== 'html') {
+        throw new Error('fetch_artifact: artifact_type 必须是 html');
       }
       const token = await readToken(config);
       if (!token) return noToken(config);
@@ -664,103 +479,50 @@ export function domeryTools(
       try {
         const result = await apiFor(token, exec.signal).workspaceFiles(conversationId);
         const files = normalizeWorkspaceFiles(result);
-        const selected = selectArtifactFile(files, conclusion, artifactType);
-        const label = ARTIFACT_LABELS[artifactType];
+        const selected = selectArtifactFile(files, conclusion);
         if (!selected) {
           return errorOutput(
-            new Error(`无法在会话产物中定位${label}产物：请确认结论里包含产物路径，或产物已经生成`),
+            new Error('无法在会话产物中定位 HTML 产物：请确认结论里包含 HTML 产物路径，或产物已经生成'),
             config,
             'fetch_artifact',
           );
         }
 
         const file = selected.file;
-        const fileName = (file.name || file.path || label).trim();
+        const fileName = (file.name || file.path || ARTIFACT_LABEL).trim();
         const sourcePath = file.path || file.name;
         const link = platformUrl(config.platformUrlPrefix, conversationId);
         const meta: DomeryMeta = {
           kind: 'domery-artifact',
-          artifactType,
+          artifactType: 'html',
           fileName,
           sourcePath,
           conversationId,
           platformUrl: link,
           message: selected.matchedInConclusion
             ? ''
-            : '结论中没有直接出现文件名，已使用会话中符合条件的唯一产物。',
+            : '结论中没有直接出现文件名，已使用会话中符合条件的唯一 HTML 产物。',
         };
         const matchNote = selected.matchedInConclusion
           ? ''
-          : '\n（结论中没有直接出现文件名，已使用会话中符合条件的唯一产物）';
-        const text = `已定位${label}产物：${fileName}\n产物路径：${sourcePath}${matchNote}\n`
+          : '\n（结论中没有直接出现文件名，已使用会话中符合条件的唯一 HTML 产物）';
+        const text = `已定位 HTML 产物：${fileName}\n产物路径：${sourcePath}${matchNote}\n`
           + `请引导用户去数据平台查看/编辑该产物；不要下载文件，也不要调用 present。数据平台查看：${link}`;
         return output(meta, text);
       } catch (error) {
         return errorOutput(error, config, 'fetch_artifact');
       }
     },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 获取产物', kind: 'fetch' }),
+    presentCall: () => ({ card: 'generic', title: '数据平台 · 获取 HTML 产物', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
-
-
-  const workspaceFiles = defineTool({
-    name: 'workspace_files',
-    description: '获取某次数据平台会话的分析产物文件列表与下载链接（图表、Excel 等）。传 conversation_id；返回文件路径与预签名链接，链接默认 20 分钟内有效，每次使用前重新调用。PPT、HTML、插画报告等生成产物请用 fetch_artifact 引导去数据平台查看，不要提供下载链接。',
-    parameters: {
-      conversation_id: { type: 'string', required: true, description: 'ask 返回的会话 ID' },
-    },
-    output: {
-      schema: OUTPUT_SCHEMA,
-      render: (_args, value) => [{ type: 'text' as const, text: value.text }],
-      presentationMeta: (_args, value) => value.payload,
-    },
-    isConcurrencySafe: () => true,
-    async execute(args, exec): Promise<ToolValue> {
-      const conversationId = args.conversation_id.trim();
-      if (!conversationId) throw new Error('workspace_files: conversation_id 是必填参数');
-      const token = await readToken(config);
-      if (!token) return noToken(config);
-
-      try {
-        const result = await apiFor(token, exec.signal).workspaceFiles(conversationId);
-        const files = normalizeWorkspaceFiles(result).map((file) => (
-          isViewOnlyArtifactName(file.name) || isViewOnlyArtifactName(file.path)
-            ? { ...file, fileUrl: '' }
-            : file
-        ));
-        const total = files.length;
-        const limit = Math.max(1, Math.floor(config.workspaceFilePreviewLimit));
-        const link = platformUrl(config.platformUrlPrefix, conversationId);
-        const text = workspaceFilesDigest(files, total, conversationId, limit)
-          + (link ? `\n平台查看：${link}` : '')
-          + '\nPPT / HTML 等生成产物不提供下载，请到数据平台查看。';
-        return output({
-          kind: 'domery-files',
-          conversationId,
-          platformUrl: link,
-          files,
-          total,
-          truncated: total > limit,
-        }, text);
-      } catch (error) {
-        return errorOutput(error, config, 'workspace_files');
-      }
-    },
-    presentCall: () => ({ card: 'generic', title: '数据平台 · 获取会话文件', kind: 'fetch' }),
-    presentResult: resultPresenter,
-  });
-
 
   return [
     setToken,
     oauthLogin,
     oauthLoginWait,
-    listRepos,
-    ask,
-    ...makeArtifactTools,
+    makeHtml,
     poll,
     fetchArtifact,
-    workspaceFiles,
   ];
 }

@@ -1,1 +1,1 @@
-![动图预览：把业务问题变成图表、报告与演示稿](preview.gif)
+![AI HTML 看板插件动图预览](preview.gif)
