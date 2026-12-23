@@ -278,7 +278,7 @@ export function domeryTools(
 
   /** 聊天框选了报告风格时，把它拼到发给数据平台的指令里。 */
   const styleInstruction = (style: string, locale: ToolLocale): string => {
-    const label = reportStyleLabel(style);
+    const label = reportStyleLabel(style, locale);
     return locale === 'zh'
       ? `请使用「${label}」报告风格（${style}）生成 HTML 看板。`
       : `Please use the "${label}" report style (${style}) for the HTML dashboard.`;
@@ -345,8 +345,8 @@ export function domeryTools(
         };
         const styleNote = style
           ? (locale === 'en'
-            ? ` Report style: ${reportStyleLabel(style)} (${style}).`
-            : `报告风格：${reportStyleLabel(style)}（${style}）。`)
+            ? ` Report style: ${reportStyleLabel(style, 'en')} (${style}).`
+            : `报告风格：${reportStyleLabel(style, 'zh')}（${style}）。`)
           : '';
         const text = (locale === 'en'
           ? `HTML generation started: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `

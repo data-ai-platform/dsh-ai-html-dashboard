@@ -358,6 +358,13 @@ test('报告风格：styles 列表与 normalizeReportStyle', async () => {
   assert.equal(normalizeReportStyle(''), '');
   assert.equal(normalizeReportStyle(undefined), '');
   assert.equal(reportStyleLabel('styleTechBlue'), 'Tech Blue');
+  assert.equal(reportStyleLabel('styleTechBlue', 'zh'), '科技蓝');
+  assert.equal(reportStyleLabel('styleCyberpunk', 'zh'), '赛博朋克风格');
+  assert.equal(reportStyleLabel('styleDataDashboard', 'en'), 'Data Dashboard Style');
+  assert.deepEqual(REPORT_STYLES.map((s) => s.labelZh), [
+    '科技蓝', '学术报告风格', '黑金商务风格', '数据看板风格',
+    '漫画风格', '象牙白商务风格', '赛博朋克风格',
+  ]);
 });
 
 test('html_dashboard_generate：把选中的报告风格拼进指令，默认不拼', async () => {
@@ -386,15 +393,15 @@ test('html_dashboard_generate：把选中的报告风格拼进指令，默认不
   const value = await styled.html_dashboard_generate.execute({ conclusion: '结论' }, exec());
   assert.equal(
     request.params.content,
-    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「Tech Blue」报告风格（styleTechBlue）生成 HTML 看板。',
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「科技蓝」报告风格（styleTechBlue）生成 HTML 看板。',
   );
-  assert.match(value.text, /Tech Blue.*styleTechBlue/);
+  assert.match(value.text, /科技蓝.*styleTechBlue/);
 
   style = 'styleCyberpunk';
   await styled.html_dashboard_generate.execute({ conclusion: '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中' }, exec());
   assert.equal(
     request.params.content,
-    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「Cyberpunk Style」报告风格（styleCyberpunk）生成 HTML 看板。',
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「赛博朋克风格」报告风格（styleCyberpunk）生成 HTML 看板。',
   );
 
   // 英文界面：风格指令为英文

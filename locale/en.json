@@ -83,6 +83,13 @@
     "artifactsTabOverview": "Overview",
     "styleLabel": "Report style",
     "styleDefault": "Default",
-    "styleSelectHint": "Choose the report style for HTML dashboards"
+    "styleSelectHint": "Choose the report style for HTML dashboards",
+    "styleTechBlue": "Tech Blue",
+    "styleAcademicReport": "Academic Report Style",
+    "styleBlackGoldBusiness": "Black Gold Business Style",
+    "styleDataDashboard": "Data Dashboard Style",
+    "styleComic": "Comic Style",
+    "styleIvoryBusiness": "Ivory Business Style",
+    "styleCyberpunk": "Cyberpunk Style"
   }
 }

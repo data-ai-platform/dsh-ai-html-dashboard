@@ -1374,7 +1374,7 @@ function ReportStyleSelect({ t }: { t: Translate }) {
       >
         <option value="">{t('styleDefault')}</option>
         {REPORT_STYLES.map((item) => (
-          <option key={item.id} value={item.id}>{item.label}</option>
+          <option key={item.id} value={item.id}>{t(item.id)}</option>
         ))}
       </select>
     </label>

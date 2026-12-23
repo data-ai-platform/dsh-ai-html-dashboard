@@ -167,3 +167,23 @@ test('聊天框报告风格选择器：注册到 conversation.input.left，含 7
   const en = readJson('locale/en.json').messages;
   for (const key of ['styleLabel', 'styleDefault', 'styleSelectHint']) assert.ok(en[key], key);
 });
+
+test('报告风格文案：中文界面用中文名，英文界面用英文名', () => {
+  const zh = readJson('locale/zh.json').messages;
+  const en = readJson('locale/en.json').messages;
+  const pairs = [
+    ['styleTechBlue', '科技蓝', 'Tech Blue'],
+    ['styleAcademicReport', '学术报告风格', 'Academic Report Style'],
+    ['styleBlackGoldBusiness', '黑金商务风格', 'Black Gold Business Style'],
+    ['styleDataDashboard', '数据看板风格', 'Data Dashboard Style'],
+    ['styleComic', '漫画风格', 'Comic Style'],
+    ['styleIvoryBusiness', '象牙白商务风格', 'Ivory Business Style'],
+    ['styleCyberpunk', '赛博朋克风格', 'Cyberpunk Style'],
+  ];
+  for (const [id, zhLabel, enLabel] of pairs) {
+    assert.equal(zh[id], zhLabel, id);
+    assert.equal(en[id], enLabel, id);
+  }
+  const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
+  assert.match(source, /t\(item\.id\)/, '选择器选项文案应跟随界面语言');
+});
