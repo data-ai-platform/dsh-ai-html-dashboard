@@ -1,0 +1,246 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apply, name, inject, Config } from '../lib/index.js';
+
+const config = {
+  apiUrl: 'https://example.test/api',
+  fileUploadUrl: 'https://example.test/file_upload',
+  oauthAuthorizeUrl: 'https://example.test/connect/authorize',
+  oauthTokenUrl: 'https://example.test/oauth/token',
+  oauthClientId: 'deepseek-harness',
+  oauthScope: 'skills',
+  oauthRedirectUri: 'http://127.0.0.1:63164/domery/oauth/callback',
+  tokenPageUrl: 'https://domery.ai/skills-token',
+  knowledgeUrl: 'https://domery.ai/knowledge',
+  platformUrlPrefix: 'https://domery.ai/ai-chat?conversation=',
+  tokenFile: '/tmp/domery-integration/token',
+  pollIntervalMs: 5,
+  maxWaitMs: 500,
+  requestTimeoutMs: 1000,
+  fileUploadTimeoutMs: 120000,
+  repoPreviewLimit: 20,
+  workspaceFilePreviewLimit: 30,
+  datasourceRegisterTimeoutMs: 180000,
+};
+
+function fakeContext() {
+  const state = { tools: [], providers: [], sections: [] };
+  const ctx = {
+    effect: (fn) => fn(),
+    tools: {
+      register: (def) => {
+        state.tools.push(def);
+        return () => undefined;
+      },
+    },
+    skills: {
+      registerProvider: (factory) => {
+        state.providers.push(factory());
+        return () => undefined;
+      },
+    },
+    systemPrompt: {
+      section: (section) => {
+        state.sections.push(section);
+        return () => undefined;
+      },
+    },
+  };
+  return { ctx, state };
+}
+
+test('Config schema 解析默认值', () => {
+  const parsed = Config({});
+  assert.equal(parsed.apiUrl, 'https://domery.ai/external/abi_shakespeare/openapi/open/skills');
+  assert.equal(parsed.tokenFile, '~/.dsh/ai-html-dashboard/token');
+  assert.equal(parsed.pollIntervalMs, 5000);
+  assert.equal(parsed.maxWaitMs, 1800000);
+  assert.equal(
+    parsed.fileUploadUrl,
+    'https://domery.ai/external/abi_shakespeare/openapi/open/file_upload',
+  );
+  assert.equal(parsed.fileUploadTimeoutMs, 120000);
+  assert.equal(parsed.oauthAuthorizeUrl, 'https://domery.ai/connect/authorize');
+  assert.equal(
+    parsed.oauthTokenUrl,
+    'https://domery.ai/external/abi_shakespeare/oauth/token',
+  );
+  assert.equal(parsed.oauthClientId, 'deepseek-harness');
+  assert.equal(parsed.oauthScope, 'skills');
+  assert.equal(parsed.oauthRedirectUri, '');
+  assert.equal(parsed.datasourceRegisterTimeoutMs, 180000);
+});
+
+test('apply: 11 工具 + 1 SkillProvider + 1 系统提示段落', async () => {
+  assert.equal(name, 'ai-html-dashboard');
+  assert.deepEqual(inject, ['tools', 'skills', 'systemPrompt']);
+  const { ctx, state } = fakeContext();
+  apply(ctx, config);
+
+  assert.deepEqual(state.tools.map((t) => t.name).sort(), [
+    'ask', 'fetch_artifact', 'list_repos',
+    'make_html', 'make_illustration_report', 'make_ppt',
+    'oauth_login', 'oauth_login_wait', 'poll', 'set_token', 'workspace_files',
+  ]);
+  for (const tool of state.tools) {
+    assert.equal(typeof tool.execute, 'function');
+    assert.equal(typeof tool.output.presentationMeta, 'function');
+    assert.equal(tool.output.schema.properties.text.type, 'string');
+  }
+
+  assert.equal(state.sections.length, 1);
+  assert.equal(state.sections[0].name, 'tool:domery');
+  assert.equal(state.sections[0].order, 117);
+  assert.match(state.sections[0].text, /list_repos/);
+  assert.match(state.sections[0].text, /workspace_files/);
+  assert.match(state.sections[0].text, /US Equity Daily Trading Data/);
+  assert.match(state.sections[0].text, /oauth_login/);
+  assert.match(state.sections[0].text, /make_ppt/);
+  assert.match(state.sections[0].text, /make_html/);
+  assert.match(state.sections[0].text, /make_illustration_report/);
+  assert.match(state.sections[0].text, /fetch_artifact/);
+  assert.match(state.sections[0].text, /data-analysis/);
+
+  assert.equal(state.providers.length, 1);
+  const provider = state.providers[0];
+  assert.equal(provider.name, 'ai-html-dashboard');
+  const candidates = await provider.list({});
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].name, 'data-analysis');
+  assert.equal(candidates[0].source, 'bundled');
+  const skill = await provider.get(candidates[0], {});
+  assert.match(skill.content, /set_token/);
+  assert.match(skill.content, /poll/);
+  assert.match(skill.content, /workspace_files/);
+  assert.match(skill.content, /oauth_login/);
+  assert.match(skill.content, /make_ppt/);
+  assert.match(skill.content, /make_html/);
+  assert.match(skill.content, /make_illustration_report/);
+  assert.match(skill.content, /fetch_artifact/);
+  assert.match(skill.content, /skills-token/);
+});
+
+function fakeContextWithWebServices() {
+  const state = {
+    tools: [],
+    providers: [],
+    sections: [],
+    requestListeners: [],
+    routes: [],
+    fetchRoutes: [],
+  };
+  const webServer = {
+    register: (route) => {
+      state.routes.push(route);
+      return () => undefined;
+    },
+    getOrigin: () => 'http://127.0.0.1:63164',
+  };
+  const webContext = {
+    effect: (fn) => { fn(); },
+    on: (_event, listener) => {
+      state.requestListeners.push(listener);
+      return () => undefined;
+    },
+    webServer,
+  };
+  const connectionContext = {
+    effect: (fn) => { fn(); },
+    connection: {
+      fetch: {
+        register: (route) => {
+          state.fetchRoutes.push(route);
+          return async () => undefined;
+        },
+      },
+    },
+  };
+  const ctx = {
+    effect: (fn) => { fn(); },
+    get: (name) => {
+      if (name === 'webApp') return { getAdvertisedUrl: () => 'http://127.0.0.1:63164' };
+      if (name === 'webServer') return webServer;
+      return undefined;
+    },
+    inject: (deps, callback) => {
+      if (deps.includes('webServer')) callback(webContext);
+      if (deps.includes('connection')) callback(connectionContext);
+    },
+    tools: {
+      register: (def) => {
+        state.tools.push(def);
+        return () => undefined;
+      },
+    },
+    skills: {
+      registerProvider: (factory) => {
+        state.providers.push(factory());
+        return () => undefined;
+      },
+    },
+    systemPrompt: {
+      section: (section) => {
+        state.sections.push(section);
+        return () => undefined;
+      },
+    },
+  };
+  return { ctx, state };
+}
+
+test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转', async () => {
+  const { ctx, state } = fakeContextWithWebServices();
+  apply(ctx, config);
+
+  assert.ok(state.routes.some((route) => route.path === '/domery/oauth/callback'));
+  const callbackRoute = state.routes.find((route) => route.path === '/domery/oauth/callback');
+  assert.equal(callbackRoute.auth, 'anonymous');
+  assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/oauth/login'));
+  assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/locale'));
+  assert.equal(state.requestListeners.length > 0, true);
+  const listener = state.requestListeners[0];
+
+  const response = {
+    statusCode: 0,
+    headers: {},
+    body: '',
+    writeHead(status, headers = {}) {
+      this.statusCode = status;
+      this.headers = headers;
+    },
+    end(body = '') {
+      this.body = body;
+    },
+  };
+  let nextCalled = false;
+  await listener({
+    headers: { host: '127.0.0.1:63164', 'sec-fetch-site': 'cross-site' },
+    url: '/domery/oauth/callback?code=probe&state=probe',
+    method: 'GET',
+  }, response, async () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body, /授权请求已失效/);
+
+  nextCalled = false;
+  await listener({
+    headers: { host: '127.0.0.1:63164', 'sec-fetch-site': 'cross-site' },
+    url: '/other/path',
+    method: 'GET',
+  }, {
+    writeHead() {},
+    end() {},
+  }, async () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+
+  nextCalled = false;
+  await listener({
+    headers: { host: 'evil.test' },
+    url: '/domery/oauth/callback?code=probe&state=probe',
+    method: 'GET',
+  }, {
+    writeHead() {},
+    end() {},
+  }, async () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+});
