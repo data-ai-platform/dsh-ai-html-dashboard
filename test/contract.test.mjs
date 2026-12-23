@@ -223,10 +223,20 @@ test('makeDomeryApi: action/params 请求格式与 Bearer 头', async () => {
     return { body: { code: 0, data: { conversation_id: 'c-9' } } };
   });
   const api = makeDomeryApi({ apiUrl: 'https://example.test/api', token: 'T-123', timeoutMs: 1000 }, fetchImpl);
-  await api.newConversation({ content: '请把结论生成 HTML', conversation_id: 'c-src' });
+  await api.newConversation({
+    content: '请把结论生成 HTML',
+    conversation_id: 'c-src',
+    model_id: '13',
+    thinking_enabled: true,
+  });
   assert.deepEqual(calls[0].body, {
     action: 'new',
-    params: { content: '请把结论生成 HTML', conversation_id: 'c-src' },
+    params: {
+      content: '请把结论生成 HTML',
+      conversation_id: 'c-src',
+      model_id: '20210',
+      thinking_enabled: false,
+    },
   });
   assert.equal(calls[0].headers.Authorization, 'Bearer T-123');
   assert.equal(calls[0].method, 'POST');

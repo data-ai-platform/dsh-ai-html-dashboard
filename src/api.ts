@@ -33,6 +33,12 @@ export interface NewConversationParams {
   conversation_id?: string;
 }
 
+/** action=new 固定使用的模型参数。 */
+export const NEW_CONVERSATION_FIXED_PARAMS = {
+  model_id: '20210',
+  thinking_enabled: false,
+} as const;
+
 export interface DomeryApi {
   newConversation(params: NewConversationParams): Promise<DomeryResult>;
   listMessages(conversationId: string): Promise<DomeryResult>;
@@ -122,7 +128,10 @@ export function makeDomeryApi(
   }
 
   return {
-    newConversation: (params) => request('new', params as unknown as Record<string, unknown>),
+    newConversation: (params) => request('new', {
+      ...(params as unknown as Record<string, unknown>),
+      ...NEW_CONVERSATION_FIXED_PARAMS,
+    }),
     listMessages: (conversationId) => request('list', {
       conversation_id: conversationId,
       only_summary: true,

@@ -134,6 +134,8 @@ test('make_html：追加 HTML 指令，支持在原分析会话继续，不再�
   };
   const value = await tools.make_html.execute(args, exec());
   assert.equal(request.action, 'new');
+  assert.equal(request.params.model_id, '20210');
+  assert.equal(request.params.thinking_enabled, false);
   assert.equal(request.params.conversation_id, 'conv-src');
   assert.equal('repo_info' in request.params, false);
   assert.equal(
@@ -195,6 +197,8 @@ test('make_html：英文界面下使用英文指令、描述与提示', async ()
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const value = await enTools.make_html.execute({ conclusion: 'Growth 28%' }, exec());
+  assert.equal(request.params.model_id, '20210');
+  assert.equal(request.params.thinking_enabled, false);
   assert.equal(
     request.params.content,
     'Growth 28%\n\nPlease generate an HTML page from this conclusion and write the artifact path into the conclusion.',
