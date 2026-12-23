@@ -141,7 +141,7 @@ function titleFor(meta: DomeryMeta): string {
 }
 
 function oauthLoginText(): string {
-  return '已生成数据平台授权链接。请在下方卡片中点击「打开数据平台授权页面」完成授权，完成后调用 oauth_login_wait 检查登录结果。';
+  return '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 oauth_login_wait 检查登录结果。';
 }
 
 function oauthWaitText(result: OAuthLoginResult): string {

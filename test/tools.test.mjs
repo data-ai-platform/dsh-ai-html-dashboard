@@ -117,6 +117,10 @@ test('oauth_login：未开始时 wait 返回 none，login 返回授权链接', a
   assert.ok(url.searchParams.get('state'));
   assert.ok(url.searchParams.get('code_challenge'));
   assert.match(login.text, /oauth_login_wait/);
+  assert.equal(
+    login.text,
+    '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 oauth_login_wait 检查登录结果。',
+  );
   assert.doesNotMatch(login.text, /redirect_uri|127\.0\.0\.1:63164/);
   assert.equal('redirectUri' in loginMeta, false);
 });
