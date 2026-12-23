@@ -233,6 +233,7 @@ export function domeryTools(
           authorizeUrl: result.authorizeUrl,
           message: result.message,
           detail: result.detail ?? '',
+          source: 'ai-html-dashboard',
         };
         return output(meta, oauthLoginText());
       } catch (error) {
@@ -261,6 +262,7 @@ export function domeryTools(
           authorizeUrl: result.authorizeUrl,
           message: result.message,
           detail: result.detail ?? '',
+          source: 'ai-html-dashboard',
         };
         return output(meta, oauthWaitText(result));
       } catch (error) {
@@ -522,6 +524,7 @@ export function domeryTools(
           message: selected.matchedInConclusion
             ? ''
             : '结论中没有直接出现文件名，已使用会话中符合条件的唯一 HTML 产物。',
+          source: 'ai-html-dashboard',
         };
         const matchNote = selected.matchedInConclusion
           ? ''

@@ -400,7 +400,7 @@ type ChatSnapshotLike = {
   locations: { getTurn(turn: number): readonly string[] };
   nodes: { get(key: string): {
     kind?: string;
-    data?: { root?: { kind?: string; meta?: unknown } };
+    data?: { root?: { kind?: string; name?: string; meta?: unknown } };
   } | undefined };
 };
 
@@ -498,13 +498,16 @@ function allMetasOfKind(
   snapshot: ChatSnapshotLike,
   turnNumber: number,
   kind: DomeryMeta['kind'],
+  toolNames?: readonly string[],
 ): unknown[] {
   const keys = snapshot.locations.getTurn(turnNumber);
   const found: unknown[] = [];
   for (const key of keys) {
     const node = snapshot.nodes.get(key as string);
     if (node?.kind !== 'tool-call') continue;
-    const raw = node.data?.root?.meta;
+    const root = node.data?.root;
+    const raw = root?.meta;
+    if (toolNames && !(root?.name && toolNames.includes(root.name))) continue;
     if (raw !== null && typeof raw === 'object' && (raw as { kind?: unknown }).kind === kind) {
       found.push(raw);
     }
@@ -516,7 +519,7 @@ function allMetasOfKind(
 function AuthTurnTail({ turn, useChat, t }: TurnTailProps) {
   const oauthRaw = useChat((snapshot) => latestMeta(snapshot, turn.turn, 'domery-oauth'));
   const oauth = domeryMetaFrom(oauthRaw);
-  if (oauth?.kind !== 'domery-oauth') return null;
+  if (oauth?.kind !== 'domery-oauth' || oauth.source !== 'ai-html-dashboard') return null;
   return <Shell title={titleFor(oauth, t)}>
     <MetaBody meta={oauth} t={t} />
   </Shell>;
@@ -532,12 +535,14 @@ function artifactsOfTurn(
   snapshot: ChatSnapshotLike,
   turnNumber: number,
 ): ArtifactMeta[] {
-  const raws = allMetasOfKind(snapshot, turnNumber, 'domery-artifact');
+  const raws = allMetasOfKind(snapshot, turnNumber, 'domery-artifact', ['html_dashboard_fetch_artifact']);
   const seen = new Set<string>();
   const items: ArtifactMeta[] = [];
   for (const raw of raws) {
     const meta = domeryMetaFrom(raw);
     if (meta?.kind !== 'domery-artifact') continue;
+    // 只展示本插件自己产出的产物卡片（按工具名 + source 判定）；旧插件产出的不在这里重复渲染。
+    if (meta.source && meta.source !== 'ai-html-dashboard') continue;
     const key = `${meta.conversationId}:${meta.fileName}`;
     if (seen.has(key)) continue;
     seen.add(key);

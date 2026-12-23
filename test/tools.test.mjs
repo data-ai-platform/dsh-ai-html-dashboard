@@ -107,6 +107,7 @@ test('html_dashboard_oauth_login：未开始时 wait 返回 none，login 返回�
   const login = await tools.html_dashboard_oauth_login.execute({}, exec());
   const loginMeta = metaOf(tools.html_dashboard_oauth_login, {}, login);
   assert.equal(loginMeta.kind, 'domery-oauth');
+  assert.equal(loginMeta.source, 'ai-html-dashboard');
   assert.equal(loginMeta.status, 'pending');
   const url = new URL(loginMeta.authorizeUrl);
   assert.equal(url.origin + url.pathname, 'https://example.test/connect/authorize');
@@ -279,6 +280,7 @@ test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数
     const value = await tools.html_dashboard_fetch_artifact.execute(args, exec());
     const meta = metaOf(tools.html_dashboard_fetch_artifact, args, value);
     assert.equal(meta.kind, 'domery-artifact');
+    assert.equal(meta.source, 'ai-html-dashboard');
     assert.equal(meta.artifactType, 'html');
     assert.equal(meta.fileName, expected);
     assert.equal(meta.platformUrl, 'https://domery.ai/ai-chat?conversation=conv-artifact');

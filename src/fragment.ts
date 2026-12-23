@@ -31,6 +31,8 @@ export type DomeryMeta =
       authorizeUrl: string;
       message: string;
       detail: string;
+      /** 产出这条 meta 的插件 id；用于多插件共存时只展示自己插件产生的卡片。 */
+      source?: string;
     }
   | {
       kind: 'domery-artifact-request';
@@ -48,6 +50,7 @@ export type DomeryMeta =
       conversationId: string;
       platformUrl: string;
       message: string;
+      source?: string;
     }
   | {
       kind: 'domery-poll';
@@ -324,6 +327,7 @@ export function domeryMetaFrom(meta: unknown): DomeryMeta | undefined {
       authorizeUrl: asString(root.authorizeUrl),
       message: asString(root.message),
       detail: asString(root.detail),
+      source: asString(root.source),
     };
   }
   if (kind === 'domery-artifact-request') {
@@ -347,6 +351,7 @@ export function domeryMetaFrom(meta: unknown): DomeryMeta | undefined {
       conversationId: asString(root.conversationId),
       platformUrl: asString(root.platformUrl),
       message: asString(root.message),
+      source: asString(root.source),
     };
   }
   if (kind === 'domery-poll') {
