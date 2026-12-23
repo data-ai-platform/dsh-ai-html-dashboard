@@ -21,7 +21,7 @@ const PROMPT = `## HTML 看板
 本插件只负责把数据报告 / 分析结论生成 HTML 页面（看板）。不负责查数据、做分析、选知识库，也不生成 PPT、插画报告或提供会话文件下载。
 当用户要求把数据报告 / 分析结论生成 HTML 看板、HTML 页面或网页时：调用 html_dashboard_generate，传入 conclusion（结论正文，保留原意、关键数字与口径，不要自行改写或编造结论中的数据；如有原分析会话可同时传入 conversation_id）；然后调用 html_dashboard_poll（传入返回的 conversation_id 和 message_id）等待完成，返回 pending 或 timeout 时继续调用；完成后调用 html_dashboard_fetch_artifact，传入 conversation_id、artifact_type="html" 和 html_dashboard_poll 返回的结论，定位 HTML 产物并取得数据平台查看链接；最后把用户引导到数据平台查看/编辑产物（产物卡片上的「预览」也可以在 DSH 侧边栏打开 HTML）。不要在插件里下载文件，不要调用 present，也不要提供 fileUrl 或下载链接。HTML 生成可能需要几分钟。
 如果用户只给了问题而没有给出结论文本，不要自行查数或编造结论；请用户提供数据报告结论，或先使用可用的数据分析工具得出结论文本，再调用 html_dashboard_generate。按 data-report-html 技能执行。
-聊天输入框里的「报告风格」选择器由插件自动把选中的风格（如 Tech Blue、Academic Report Style 等）拼进 html_dashboard_generate 的请求，无需在 conclusion 里重复风格，也不要改写用户选定的风格。
+聊天输入框里的「报告样式」选择器由插件自动把选中的样式（如 科技蓝风、学术报告风 等）拼进 html_dashboard_generate 的请求，无需在 conclusion 里重复样式，也不要改写用户选定的样式。
 没有登录或鉴权失败时，调用 html_dashboard_oauth_login 发起 OAuth2 授权，授权按钮由卡片展示，不要向用户展开回调地址或链接参数，并在本轮结束；用户完成授权后调用 html_dashboard_oauth_login_wait 检查结果。用户直接给出 token 时调用 html_dashboard_set_token 保存。`;
 
 type GetService = (name: string) => unknown;
@@ -76,7 +76,7 @@ export function apply(ctx: Context, config: DomeryConfig): void {
   void oauth.status().catch(() => undefined);
   // 工具描述与插入的指令跟随 DSH 界面语言；客户端把当前语言上报后按需重建工具。
   let activeLocale: ToolLocale = 'zh';
-  // 聊天框风格选择器上报的当前报告风格；空串表示默认风格。
+  // 聊天框风格选择器上报的当前报告样式；空串表示默认风格。
   let activeStyle = '';
   let toolDisposers: (() => void)[] = [];
   const registerTools = (): void => {
@@ -203,7 +203,7 @@ export function apply(ctx: Context, config: DomeryConfig): void {
           path: '/api/ai-html-dashboard/style',
           methods: ['POST'],
           requestBody: 'buffered',
-          // 聊天框风格选择器上报当前报告风格，下一次 html_dashboard_generate 会把它拼进请求。
+          // 聊天框风格选择器上报当前报告样式，下一次 html_dashboard_generate 会把它拼进请求。
           fetch: async (request) => {
             const body = await request.json().catch(() => null) as { style?: unknown } | null;
             activeStyle = normalizeReportStyle(body?.style);

@@ -172,13 +172,13 @@ test('报告风格文案：中文界面用中文名，英文界面用英文名',
   const zh = readJson('locale/zh.json').messages;
   const en = readJson('locale/en.json').messages;
   const pairs = [
-    ['styleTechBlue', '科技蓝', 'Tech Blue'],
-    ['styleAcademicReport', '学术报告风格', 'Academic Report Style'],
-    ['styleBlackGoldBusiness', '黑金商务风格', 'Black Gold Business Style'],
-    ['styleDataDashboard', '数据看板风格', 'Data Dashboard Style'],
-    ['styleComic', '漫画风格', 'Comic Style'],
-    ['styleIvoryBusiness', '象牙白商务风格', 'Ivory Business Style'],
-    ['styleCyberpunk', '赛博朋克风格', 'Cyberpunk Style'],
+    ['styleTechBlue', '科技蓝风', 'Tech Blue'],
+    ['styleAcademicReport', '学术报告风', 'Academic Report'],
+    ['styleBlackGoldBusiness', '黑金商务风', 'Black Gold Business'],
+    ['styleDataDashboard', '数据看板风', 'Data Dashboard'],
+    ['styleComic', '漫画风', 'Comic'],
+    ['styleIvoryBusiness', '象牙白商务风', 'Ivory Business'],
+    ['styleCyberpunk', '赛博朋克风', 'Cyberpunk'],
   ];
   for (const [id, zhLabel, enLabel] of pairs) {
     assert.equal(zh[id], zhLabel, id);

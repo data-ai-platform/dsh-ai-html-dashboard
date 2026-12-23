@@ -1,12 +1,12 @@
 /** 报告风格：客户端选择器、Host 路由、生成工具与测试共用的一份定义。 */
 export const REPORT_STYLES = [
-  { id: 'styleTechBlue', label: 'Tech Blue', labelZh: '科技蓝' },
-  { id: 'styleAcademicReport', label: 'Academic Report Style', labelZh: '学术报告风格' },
-  { id: 'styleBlackGoldBusiness', label: 'Black Gold Business Style', labelZh: '黑金商务风格' },
-  { id: 'styleDataDashboard', label: 'Data Dashboard Style', labelZh: '数据看板风格' },
-  { id: 'styleComic', label: 'Comic Style', labelZh: '漫画风格' },
-  { id: 'styleIvoryBusiness', label: 'Ivory Business Style', labelZh: '象牙白商务风格' },
-  { id: 'styleCyberpunk', label: 'Cyberpunk Style', labelZh: '赛博朋克风格' },
+  { id: 'styleTechBlue', label: 'Tech Blue', labelZh: '科技蓝风' },
+  { id: 'styleAcademicReport', label: 'Academic Report', labelZh: '学术报告风' },
+  { id: 'styleBlackGoldBusiness', label: 'Black Gold Business', labelZh: '黑金商务风' },
+  { id: 'styleDataDashboard', label: 'Data Dashboard', labelZh: '数据看板风' },
+  { id: 'styleComic', label: 'Comic', labelZh: '漫画风' },
+  { id: 'styleIvoryBusiness', label: 'Ivory Business', labelZh: '象牙白商务风' },
+  { id: 'styleCyberpunk', label: 'Cyberpunk', labelZh: '赛博朋克风' },
 ] as const;
 
 export type ReportStyleId = (typeof REPORT_STYLES)[number]['id'];

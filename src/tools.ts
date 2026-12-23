@@ -280,8 +280,8 @@ export function domeryTools(
   const styleInstruction = (style: string, locale: ToolLocale): string => {
     const label = reportStyleLabel(style, locale);
     return locale === 'zh'
-      ? `请使用「${label}」报告风格（${style}）生成 HTML 看板。`
-      : `Please use the "${label}" report style (${style}) for the HTML dashboard.`;
+      ? `请使用「${label}」生成 HTML 看板。`
+      : `Please use the "${label}" style for the HTML dashboard.`;
   };
 
   const makeHtml = defineTool({
@@ -345,8 +345,8 @@ export function domeryTools(
         };
         const styleNote = style
           ? (locale === 'en'
-            ? ` Report style: ${reportStyleLabel(style, 'en')} (${style}).`
-            : `报告风格：${reportStyleLabel(style, 'zh')}（${style}）。`)
+            ? ` Report style: ${reportStyleLabel(style, 'en')}.`
+            : `报告样式：${reportStyleLabel(style, 'zh')}。`)
           : '';
         const text = (locale === 'en'
           ? `HTML generation started: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `

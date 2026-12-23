@@ -26,9 +26,9 @@ const BODY = `# 数据报告结论生成 HTML
 
 这个插件只做一件事：把**已有的数据报告 / 分析结论**转成 HTML 页面（看板）。它不负责查数据、做分析、选择知识库，也不生成 PPT / 插画报告，不提供分析产物文件下载。
 
-## 报告风格
+## 报告样式
 
-聊天输入框工具行里的「报告风格」选择器提供：Tech Blue、Academic Report Style、Black Gold Business Style、Data Dashboard Style、Comic Style、Ivory Business Style、Cyberpunk Style（默认不指定）。用户选中后，插件会把它拼进 \`html_dashboard_generate\` 发给数据平台的指令里（如「请使用「Tech Blue」报告风格（styleTechBlue）生成 HTML 看板」）；你不需要自己再拼，也不要在 \`conclusion\` 里改写风格。
+聊天输入框工具行里的「报告样式」选择器提供：科技蓝风、学术报告风、黑金商务风、数据看板风、漫画风、象牙白商务风、赛博朋克风（默认不指定）。用户选中后，插件会把它拼进 \`html_dashboard_generate\` 发给数据平台的指令里（如「请使用「科技蓝风」生成 HTML 看板」）；你不需要自己再拼，也不要在 \`conclusion\` 里改写样式。
 
 ## 工作流
 

@@ -85,11 +85,11 @@
     "styleDefault": "Default",
     "styleSelectHint": "Choose the report style for HTML dashboards",
     "styleTechBlue": "Tech Blue",
-    "styleAcademicReport": "Academic Report Style",
-    "styleBlackGoldBusiness": "Black Gold Business Style",
-    "styleDataDashboard": "Data Dashboard Style",
-    "styleComic": "Comic Style",
-    "styleIvoryBusiness": "Ivory Business Style",
-    "styleCyberpunk": "Cyberpunk Style"
+    "styleAcademicReport": "Academic Report",
+    "styleBlackGoldBusiness": "Black Gold Business",
+    "styleDataDashboard": "Data Dashboard",
+    "styleComic": "Comic",
+    "styleIvoryBusiness": "Ivory Business",
+    "styleCyberpunk": "Cyberpunk"
   }
 }

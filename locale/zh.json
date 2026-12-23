@@ -81,15 +81,15 @@
     "artifactsRemove": "从列表移除",
     "artifactsCount": "{total} 个",
     "artifactsTabOverview": "总览",
-    "styleLabel": "报告风格",
+    "styleLabel": "报告样式",
     "styleDefault": "默认",
-    "styleSelectHint": "选择 HTML 看板的报告风格",
-    "styleTechBlue": "科技蓝",
-    "styleAcademicReport": "学术报告风格",
-    "styleBlackGoldBusiness": "黑金商务风格",
-    "styleDataDashboard": "数据看板风格",
-    "styleComic": "漫画风格",
-    "styleIvoryBusiness": "象牙白商务风格",
-    "styleCyberpunk": "赛博朋克风格"
+    "styleSelectHint": "选择 HTML 看板的报告样式",
+    "styleTechBlue": "科技蓝风",
+    "styleAcademicReport": "学术报告风",
+    "styleBlackGoldBusiness": "黑金商务风",
+    "styleDataDashboard": "数据看板风",
+    "styleComic": "漫画风",
+    "styleIvoryBusiness": "象牙白商务风",
+    "styleCyberpunk": "赛博朋克风"
   }
 }
