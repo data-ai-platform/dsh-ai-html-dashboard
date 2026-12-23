@@ -14,7 +14,7 @@ import zhLocale from '../../locale/zh.json';
 import enLocale from '../../locale/en.json';
 
 export const name = 'ai-html-dashboard';
-export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'locale', 'layout'];
+export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs', 'locale'];
 
 const LOCALE_NAMESPACE = 'ai-html-dashboard';
 
@@ -1016,10 +1016,6 @@ function DomeryLoginPrompt({
 
 const PANEL_ID = 'ai-html-dashboard';
 
-type LayoutService = {
-  selectPanel(panelId: string | null): void;
-};
-
 type StoredArtifact = {
   conversationId: string;
   fileName: string;
@@ -1093,14 +1089,13 @@ function formatArtifactTime(value: string): string {
 }
 
 /** 左侧「HTML 看板」面板：列出本插件生成并定位过的 HTML 产物。 */
-function ArtifactsPage({ t, usePanelInfo, onPreview }: MainPanelProps & {
-  onPreview: (target: ArtifactPreviewTarget) => void;
-}) {
+function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
   const active = usePanelInfo ? usePanelInfo((info) => info.activePanelId === PANEL_ID) : true;
   const [artifacts, setArtifacts] = useState<StoredArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [preview, setPreview] = useState<StoredArtifact | null>(null);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -1132,6 +1127,39 @@ function ArtifactsPage({ t, usePanelInfo, onPreview }: MainPanelProps & {
     }
   }
 
+  if (preview) {
+    const src = `/api/ai-html-dashboard/artifact/html?conversationId=${encodeURIComponent(preview.conversationId)}`
+      + `&fileName=${encodeURIComponent(preview.fileName)}`;
+    return (
+      <div style={{ boxSizing: 'border-box', height: '100%', display: 'flex', flexDirection: 'column', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 14px',
+          borderBottom: '1px solid var(--dsw-alias-border-l1)',
+        }}>
+          <button type="button" style={outlineButton} onClick={() => setPreview(null)}>
+            {t('artifactsBackToList')}
+          </button>
+          <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {preview.fileName}
+          </span>
+          {preview.platformUrl && <a style={{ ...outlineButton, marginInlineStart: 'auto' }} href={preview.platformUrl} target="_blank" rel="noreferrer">
+            {t('artifactOpenInPlatform')}
+          </a>}
+        </div>
+        <iframe
+          title={preview.fileName}
+          src={src}
+          sandbox="allow-scripts allow-popups allow-forms"
+          referrerPolicy="no-referrer"
+          style={{ flex: 1, width: '100%', minHeight: 0, border: 0, display: 'block', background: '#fff' }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div style={{ boxSizing: 'border-box', height: '100%', overflowY: 'auto', padding: '28px 32px', color: 'var(--dsw-alias-label-primary, #1f2329)' }}>
       <div style={{ maxWidth: 880, margin: '0 auto' }}>
@@ -1160,11 +1188,7 @@ function ArtifactsPage({ t, usePanelInfo, onPreview }: MainPanelProps & {
             <div style={{ ...mono, ...muted, marginTop: 4 }}>{item.sourcePath}</div>}
           {item.createdAt && <div style={{ ...muted, marginTop: 4 }}>{formatArtifactTime(item.createdAt)}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <button type="button" style={button} onClick={() => onPreview({
-              conversationId: item.conversationId,
-              artifactType: 'html',
-              fileName: item.fileName,
-            })}>{t('artifactPreview')}</button>
+            <button type="button" style={button} onClick={() => setPreview(item)}>{t('artifactPreview')}</button>
             {item.platformUrl && <a style={outlineButton} href={item.platformUrl} target="_blank" rel="noreferrer">
               {t('artifactOpenInPlatform')}
             </a>}
@@ -1192,7 +1216,6 @@ export function apply(ctx: ClientContext): void {
   const sidebarRight = (ctx as unknown as { sidebarRight: SidebarRightService }).sidebarRight;
   const sidebarRightTabs = (ctx as unknown as { sidebarRightTabs: SidebarRightTabsService }).sidebarRightTabs;
   const locale = (ctx as unknown as { locale: LocaleService }).locale;
-  const layout = (ctx as unknown as { layout?: LayoutService }).layout;
 
   ctx.effect(
     () => locale.register(LOCALE_NAMESPACE, { zh: ZH_MESSAGES, en: EN_MESSAGES }),
@@ -1278,20 +1301,12 @@ export function apply(ctx: ClientContext): void {
     ArtifactTabTitle,
   ));
 
-  // 左侧「HTML 看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物。
-  const previewFromPanel = (target: ArtifactPreviewTarget) => {
-    // 右侧栏只在会话主面板下显示：先回到会话，再打开预览 tab。
-    try {
-      layout?.selectPanel(null);
-    } catch {
-      // 拿不到 layout 时直接尝试打开右侧预览。
-    }
-    openPreview(target);
-  };
+  // 左侧「HTML 看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物；
+  // 面板内的「预览」在面板里就地展开 iframe，不切换主面板。
   const mainSlots = ctx.slots as unknown as MainPanelSlots;
   mainSlots.inject('main', () => mainSlots.register(
     { name: 'main', key: PANEL_ID, locale: LOCALE_NAMESPACE },
-    (props: MainPanelProps) => <ArtifactsPage {...props} onPreview={previewFromPanel} />,
+    (props: MainPanelProps) => <ArtifactsPage {...props} />,
   ));
   const panelListSlots = ctx.slots as unknown as SidebarPanelListSlots;
   panelListSlots.inject('sidebar.panellist', () => panelListSlots.register(

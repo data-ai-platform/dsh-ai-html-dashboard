@@ -79,6 +79,7 @@
     "artifactsEmpty": "No HTML dashboards yet. Generate one from a conclusion in a chat and it will appear here.",
     "artifactsLoadError": "Could not load artifacts",
     "artifactsRemove": "Remove from list",
-    "artifactsCount": "{total} total"
+    "artifactsCount": "{total} total",
+    "artifactsBackToList": "← Back to list"
   }
 }

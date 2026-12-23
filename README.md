@@ -8,7 +8,7 @@ Turn a data report conclusion into an HTML dashboard inside DeepSeek Harness. Th
 - **Wait for generation**: `html_dashboard_poll` waits for the HTML generation message to finish.
 - **Locate the HTML artifact**: `html_dashboard_fetch_artifact` finds the generated HTML file from the generation conclusion and returns its artifact card and data platform link.
 - **Preview in DSH**: open the generated HTML in the sidebar from the artifact card; the plugin serves the same-origin preview.
-- **Artifacts panel**: a global “HTML Dashboards” entry in the left sidebar lists every HTML dashboard this plugin has generated and located, with Preview (opens the conversation and right-sidebar preview), a data platform link, and Remove from list.
+- **Artifacts panel**: a global “HTML Dashboards” entry in the left sidebar lists every HTML dashboard this plugin has generated and located, with Preview (loads the HTML inline inside the panel without leaving it), a data platform link, and Remove from list.
 - **Sign in once**: use the data platform OAuth login (or save a personal token) before generating.
 
 This plugin does not run analysis, list knowledge bases, generate PPT or illustrated reports, or provide download links for analysis files.

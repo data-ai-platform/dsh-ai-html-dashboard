@@ -136,10 +136,15 @@ test('国际化字典包含左侧 HTML 看板面板的文案', () => {
     for (const key of [
       'panelLabel', 'artifactsPageTitle', 'artifactsPageHint', 'artifactsRefresh',
       'artifactsLoading', 'artifactsEmpty', 'artifactsLoadError', 'artifactsRemove', 'artifactsCount',
+      'artifactsBackToList',
     ]) {
       assert.equal(typeof messages[key], 'string', `${locale}.${key}`);
       assert.ok(messages[key].length > 0, `${locale}.${key}`);
     }
   }
   assert.equal(readJson('locale/zh.json').messages.panelLabel, 'HTML 看板');
+  // 左侧面板里的「预览」在面板内就地展开 iframe，不切换主面板（不调用 selectPanel）。
+  const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
+  assert.equal(source.includes('selectPanel'), false, '左侧面板预览不应切换主面板');
+  assert.match(source, /setPreview\(item\)/, '预览按钮应就地展开 iframe 预览');
 });
