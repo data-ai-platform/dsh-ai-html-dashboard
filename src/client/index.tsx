@@ -352,7 +352,7 @@ type LocalizedToolCallViewProps = ToolCallViewProps & { t: Translate };
 type ToolViewSlots = {
   inject(name: string, callback: () => Iterable<() => void>): () => void;
   register(
-    options: { name: string; key: string; locale: string },
+    options: { name: string; key: string; locale: string; priority?: number },
     component: (props: LocalizedToolCallViewProps) => ReactNode,
   ): () => void;
 };
@@ -1057,7 +1057,8 @@ export function apply(ctx: ClientContext): void {
   toolViewSlots.inject('tool.call.toolview', function* () {
     for (const view of VIEWS) {
       yield toolViewSlots.register(
-        { name: 'tool.call.toolview', key: view.key, locale: LOCALE_NAMESPACE },
+        // 与 ai-visual-data-report 共用 tool.call.toolview 的 key 时，以更低 priority 覆盖旧视图。
+        { name: 'tool.call.toolview', key: view.key, locale: LOCALE_NAMESPACE, priority: -1 },
         makeView(view.titleKey, openPreview),
       );
     }

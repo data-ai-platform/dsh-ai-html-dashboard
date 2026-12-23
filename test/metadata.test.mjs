@@ -113,4 +113,9 @@ test('客户端只注册 HTML 生成相关工具视图，不再有知识库列�
   for (const kept of ['set_token', 'oauth_login', 'oauth_login_wait', 'make_html', 'poll', 'fetch_artifact']) {
     assert.ok(source.includes(`key: '${kept}'`), `客户端应保留 ${kept} 的工具视图`);
   }
+  assert.match(
+    source,
+    /name: 'tool\.call\.toolview', key: view\.key, locale: LOCALE_NAMESPACE, priority: -1/,
+    '工具视图必须用更低 priority 覆盖 ai-visual-data-report 的同名 key',
+  );
 });
