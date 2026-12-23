@@ -25,7 +25,7 @@
     "oauthAuthorized": "Authorized; the token is saved.",
     "oauthFailed": "Authorization failed; start it again.",
     "oauthExpired": "Authorization expired; start it again.",
-    "viewOnPlatform": "View on Data platform →",
+    "viewOnPlatform": "View →",
     "artifactTypeHtml": "HTML",
     "artifactRequestMessage": "HTML generation requested. The result will appear in an artifact card when ready.",
     "artifactSourcePath": "Artifact path",
@@ -70,6 +70,6 @@
     "loginPromptTitle": "Sign in to your account",
     "loginPromptBody": "This plugin needs your data platform account to turn conclusions into HTML dashboards. Use “Sign in” below; the token is saved automatically.",
     "loginLater": "Later",
-    "artifactOpenInPlatform": "View / edit on the data platform"
+    "artifactOpenInPlatform": "View / edit"
   }
 }
