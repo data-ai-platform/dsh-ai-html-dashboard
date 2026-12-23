@@ -573,8 +573,8 @@ function ArtifactsTurnTail({ turn, useChat, openPreview, t }: ArtifactsTailProps
 }
 
 const ARTIFACT_TAB_ID = 'ai-html-dashboard/artifact-preview';
-const ARTIFACT_TAB_KIND = 'domery-artifact-preview';
-const ARTIFACT_RESOURCE_PREFIX = 'dsh-resource://domery-artifact/';
+const ARTIFACT_TAB_KIND = 'ai-html-dashboard-artifact-preview';
+const ARTIFACT_RESOURCE_PREFIX = 'dsh-resource://ai-html-dashboard-artifact/';
 
 function artifactTargetFromTab(info: SidebarTabInfo): ArtifactPreviewTarget | undefined {
   const params = info.tab.navigation.params as Partial<ArtifactPreviewTarget> | undefined;

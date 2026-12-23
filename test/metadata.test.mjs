@@ -118,4 +118,10 @@ test('客户端只注册 HTML 生成相关工具视图，不再有知识库列�
     /name: 'tool\.call\.toolview', key: view\.key, locale: LOCALE_NAMESPACE, priority: -1/,
     '工具视图必须用更低 priority 覆盖 ai-visual-data-report 的同名 key',
   );
+  assert.match(
+    source,
+    /const ARTIFACT_TAB_KIND = 'ai-html-dashboard-artifact-preview'/,
+    '侧边栏 tab kind 必须与旧插件 domery-artifact-preview 区分',
+  );
+  assert.equal(source.includes("'domery-artifact-preview'"), false);
 });
