@@ -58,7 +58,7 @@ test('OAuth2: 授权链接、回调换 token、落盘与等待结果', async () 
     });
     const start = oauth.startLogin();
     assert.equal(start.status, 'pending');
-    assert.equal(start.redirectUri, 'http://127.0.0.1:63164/domery/oauth/callback');
+    assert.equal(start.redirectUri, 'http://127.0.0.1:63164/ai-html-dashboard/oauth/callback');
     const authorizeUrl = new URL(start.authorizeUrl);
     assert.equal(authorizeUrl.origin + authorizeUrl.pathname, 'https://auth.test/connect/authorize');
     assert.equal(authorizeUrl.searchParams.get('client_id'), 'deepseek-harness');
@@ -75,7 +75,7 @@ test('OAuth2: 授权链接、回调换 token、落盘与等待结果', async () 
     const response = fakeResponse();
     await oauth.handleCallback({
       method: 'GET',
-      url: `/domery/oauth/callback?code=code-1&state=${encodeURIComponent(state)}`,
+      url: `/ai-html-dashboard/oauth/callback?code=code-1&state=${encodeURIComponent(state)}`,
     }, response);
     assert.equal(response.status, 200);
     assert.match(response.body, /授权成功/);
@@ -120,7 +120,7 @@ test('OAuth2: state 不匹配不触发换 token', async () => {
     const response = fakeResponse();
     await oauth.handleCallback({
       method: 'GET',
-      url: '/domery/oauth/callback?code=code-1&state=wrong',
+      url: '/ai-html-dashboard/oauth/callback?code=code-1&state=wrong',
     }, response);
     assert.equal(response.status, 400);
     assert.match(response.body, /授权请求已失效/);
@@ -149,7 +149,7 @@ test('OAuth2: token 端点错误返回失败并保留 traceId', async () => {
     const response = fakeResponse();
     await oauth.handleCallback({
       method: 'GET',
-      url: `/domery/oauth/callback?code=code-1&state=${encodeURIComponent(state)}`,
+      url: `/ai-html-dashboard/oauth/callback?code=code-1&state=${encodeURIComponent(state)}`,
     }, response);
     assert.equal(response.status, 200);
     assert.match(response.body, /Login credential is missing/);
@@ -202,7 +202,7 @@ test('OAuth2: 插件页登录接口返回状态与授权链接', async () => {
     const callbackResponse = fakeResponse();
     await oauth.handleCallback({
       method: 'GET',
-      url: `/domery/oauth/callback?code=code-page&state=${encodeURIComponent(state)}`,
+      url: `/ai-html-dashboard/oauth/callback?code=code-page&state=${encodeURIComponent(state)}`,
     }, callbackResponse);
     assert.equal(callbackResponse.status, 200);
     assert.match(callbackResponse.body, /Authorization succeeded/);

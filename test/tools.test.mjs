@@ -13,7 +13,7 @@ const config = {
   oauthTokenUrl: 'https://example.test/oauth/token',
   oauthClientId: 'deepseek-harness',
   oauthScope: 'skills',
-  oauthRedirectUri: 'http://127.0.0.1:63164/domery/oauth/callback',
+  oauthRedirectUri: 'http://127.0.0.1:63164/ai-html-dashboard/oauth/callback',
   tokenPageUrl: 'https://domery.ai/skills-token',
   platformUrlPrefix: 'https://domery.ai/ai-chat?conversation=',
   tokenFile,
@@ -44,7 +44,7 @@ after(async () => { await rm(dir, { recursive: true, force: true }); });
 
 test('工具清单、输出契约与 pending 卡片：只保留 HTML 生成相关工具', () => {
   assert.deepEqual(Object.keys(tools).sort(), [
-    'fetch_artifact', 'make_html', 'oauth_login', 'oauth_login_wait', 'poll', 'set_token',
+    'html_dashboard_fetch_artifact', 'html_dashboard_generate', 'html_dashboard_oauth_login', 'html_dashboard_oauth_login_wait', 'html_dashboard_poll', 'html_dashboard_set_token',
   ]);
   for (const removed of [
     'ask', 'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files',
@@ -52,12 +52,12 @@ test('工具清单、输出契约与 pending 卡片：只保留 HTML 生成相�
     assert.equal(tools[removed], undefined, `${removed} 不应再注册`);
   }
   const sampleArgs = {
-    set_token: { token: 't' },
-    oauth_login: {},
-    oauth_login_wait: {},
-    make_html: { conclusion: 'x' },
-    poll: { conversation_id: 'c' },
-    fetch_artifact: { conversation_id: 'c', conclusion: 'x', artifact_type: 'html' },
+    html_dashboard_set_token: { token: 't' },
+    html_dashboard_oauth_login: {},
+    html_dashboard_oauth_login_wait: {},
+    html_dashboard_generate: { conclusion: 'x' },
+    html_dashboard_poll: { conversation_id: 'c' },
+    html_dashboard_fetch_artifact: { conversation_id: 'c', conclusion: 'x', artifact_type: 'html' },
   };
   for (const tool of Object.values(tools)) {
     assert.equal(tool.output.schema.type, 'object');
@@ -66,66 +66,66 @@ test('工具清单、输出契约与 pending 卡片：只保留 HTML 生成相�
     assert.ok(tool.output.schema.properties.payload);
     assert.equal(tool.presentCall(sampleArgs[tool.name]).card, 'generic');
   }
-  assert.deepEqual(tools.fetch_artifact.parameters.properties.artifact_type.enum, ['html']);
-  assert.equal('repo_ids' in tools.make_html.parameters.properties, false);
-  assert.equal('item_ids' in tools.make_html.parameters.properties, false);
-  assert.equal(tools.set_token.presentCall(sampleArgs.set_token).title, '保存 Token');
-  assert.equal(tools.oauth_login.presentCall(sampleArgs.oauth_login).title, '授权登录');
-  assert.equal(tools.make_html.presentCall(sampleArgs.make_html).title, '发起 HTML 生成');
-  assert.equal(tools.poll.presentCall(sampleArgs.poll).title, '等待 HTML 生成结果');
-  assert.equal(tools.fetch_artifact.presentCall(sampleArgs.fetch_artifact).title, '获取 HTML 产物');
+  assert.deepEqual(tools.html_dashboard_fetch_artifact.parameters.properties.artifact_type.enum, ['html']);
+  assert.equal('repo_ids' in tools.html_dashboard_generate.parameters.properties, false);
+  assert.equal('item_ids' in tools.html_dashboard_generate.parameters.properties, false);
+  assert.equal(tools.html_dashboard_set_token.presentCall(sampleArgs.html_dashboard_set_token).title, '保存 Token');
+  assert.equal(tools.html_dashboard_oauth_login.presentCall(sampleArgs.html_dashboard_oauth_login).title, '授权登录');
+  assert.equal(tools.html_dashboard_generate.presentCall(sampleArgs.html_dashboard_generate).title, '发起 HTML 生成');
+  assert.equal(tools.html_dashboard_poll.presentCall(sampleArgs.html_dashboard_poll).title, '等待 HTML 生成结果');
+  assert.equal(tools.html_dashboard_fetch_artifact.presentCall(sampleArgs.html_dashboard_fetch_artifact).title, '获取 HTML 产物');
 });
 
 test('无 token 时给出取 token 引导', async () => {
   fakeFetch = respond({ code: 0, data: {} });
   const args = { conclusion: '结论' };
-  const value = await tools.make_html.execute(args, exec());
+  const value = await tools.html_dashboard_generate.execute(args, exec());
   assert.match(value.text, /skills-token/);
-  const meta = metaOf(tools.make_html, args, value);
+  const meta = metaOf(tools.html_dashboard_generate, args, value);
   assert.equal(meta.kind, 'domery-token');
   assert.equal(meta.hasToken, false);
-  assert.equal(tools.make_html.output.render(args, value)[0].text, value.text);
+  assert.equal(tools.html_dashboard_generate.output.render(args, value)[0].text, value.text);
 });
 
-test('set_token 落盘、权限 600、不回显 token，并提示下一步用 make_html', async () => {
+test('html_dashboard_set_token 落盘、权限 600、不回显 token，并提示下一步用 html_dashboard_generate', async () => {
   const args = { token: 'SECRET-TOKEN-abcdef' };
-  const value = await tools.set_token.execute(args, exec());
+  const value = await tools.html_dashboard_set_token.execute(args, exec());
   assert.equal((await readFile(tokenFile, 'utf8')).trim(), 'SECRET-TOKEN-abcdef');
   assert.equal((await stat(tokenFile)).mode & 0o777, 0o600);
   assert.ok(!value.text.includes('SECRET-TOKEN'));
-  assert.match(value.text, /make_html/);
-  assert.equal(metaOf(tools.set_token, args, value).hasToken, true);
+  assert.match(value.text, /html_dashboard_generate/);
+  assert.equal(metaOf(tools.html_dashboard_set_token, args, value).hasToken, true);
 });
 
-test('oauth_login：未开始时 wait 返回 none，login 返回授权链接', async () => {
-  const waitNone = await tools.oauth_login_wait.execute({}, exec());
-  const waitNoneMeta = metaOf(tools.oauth_login_wait, {}, waitNone);
+test('html_dashboard_oauth_login：未开始时 wait 返回 none，login 返回授权链接', async () => {
+  const waitNone = await tools.html_dashboard_oauth_login_wait.execute({}, exec());
+  const waitNoneMeta = metaOf(tools.html_dashboard_oauth_login_wait, {}, waitNone);
   assert.equal(waitNoneMeta.kind, 'domery-oauth');
   assert.equal(waitNoneMeta.status, 'none');
 
-  const login = await tools.oauth_login.execute({}, exec());
-  const loginMeta = metaOf(tools.oauth_login, {}, login);
+  const login = await tools.html_dashboard_oauth_login.execute({}, exec());
+  const loginMeta = metaOf(tools.html_dashboard_oauth_login, {}, login);
   assert.equal(loginMeta.kind, 'domery-oauth');
   assert.equal(loginMeta.status, 'pending');
   const url = new URL(loginMeta.authorizeUrl);
   assert.equal(url.origin + url.pathname, 'https://example.test/connect/authorize');
   assert.equal(url.searchParams.get('client_id'), 'deepseek-harness');
-  assert.equal(url.searchParams.get('redirect_uri'), 'http://127.0.0.1:63164/domery/oauth/callback');
+  assert.equal(url.searchParams.get('redirect_uri'), 'http://127.0.0.1:63164/ai-html-dashboard/oauth/callback');
   assert.equal(url.searchParams.get('response_type'), 'code');
   assert.equal(url.searchParams.get('scope'), 'skills');
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.ok(url.searchParams.get('state'));
   assert.ok(url.searchParams.get('code_challenge'));
-  assert.match(login.text, /oauth_login_wait/);
+  assert.match(login.text, /html_dashboard_oauth_login_wait/);
   assert.equal(
     login.text,
-    '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 oauth_login_wait 检查登录结果。',
+    '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 html_dashboard_oauth_login_wait 检查登录结果。',
   );
   assert.doesNotMatch(login.text, /redirect_uri|127\.0\.0\.1:63164/);
   assert.equal('redirectUri' in loginMeta, false);
 });
 
-test('make_html：追加 HTML 指令，支持在原分析会话继续，不再传知识库上下文', async () => {
+test('html_dashboard_generate：追加 HTML 指令，支持在原分析会话继续，不再传知识库上下文', async () => {
   await writeFile(tokenFile, 'test-token');
   let request;
   fakeFetch = async (_url, init) => {
@@ -141,7 +141,7 @@ test('make_html：追加 HTML 指令，支持在原分析会话继续，不再�
     repo_ids: ['repo-1'],
     item_ids: ['item-1'],
   };
-  const value = await tools.make_html.execute(args, exec());
+  const value = await tools.html_dashboard_generate.execute(args, exec());
   assert.equal(request.action, 'new');
   assert.equal(request.params.model_id, '20210');
   assert.equal(request.params.thinking_enabled, false);
@@ -151,19 +151,19 @@ test('make_html：追加 HTML 指令，支持在原分析会话继续，不再�
     request.params.content,
     '2025 年销售增长 12%\n\n请使用这个结论生成html，并将产物的详细路径写到结论中',
   );
-  const meta = metaOf(tools.make_html, args, value);
+  const meta = metaOf(tools.html_dashboard_generate, args, value);
   assert.equal(meta.kind, 'domery-artifact-request');
   assert.equal(meta.artifactType, 'html');
   assert.equal(meta.conversationId, 'conv-html');
   assert.equal(meta.messageId, 'msg-html');
   assert.equal(meta.followup, true);
   assert.match(value.text, /message_id=msg-html/);
-  assert.match(value.text, /poll/);
-  assert.match(value.text, /fetch_artifact/);
+  assert.match(value.text, /html_dashboard_poll/);
+  assert.match(value.text, /html_dashboard_fetch_artifact/);
   assert.match(value.text, /artifact_type="html"/);
 });
 
-test('make_html：不传会话也能发起，重复调用不重复追加指令', async () => {
+test('html_dashboard_generate：不传会话也能发起，重复调用不重复追加指令', async () => {
   await writeFile(tokenFile, 'test-token');
   let request;
   fakeFetch = async (_url, init) => {
@@ -174,24 +174,24 @@ test('make_html：不传会话也能发起，重复调用不重复追加指令',
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const args = { conclusion: '结论' };
-  const value = await tools.make_html.execute(args, exec());
+  const value = await tools.html_dashboard_generate.execute(args, exec());
   assert.equal(request.params.conversation_id, undefined);
   assert.equal('repo_info' in request.params, false);
   assert.equal(
     request.params.content,
     '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中',
   );
-  const meta = metaOf(tools.make_html, args, value);
+  const meta = metaOf(tools.html_dashboard_generate, args, value);
   assert.equal(meta.kind, 'domery-artifact-request');
   assert.equal(meta.artifactType, 'html');
   assert.equal(meta.followup, false);
 
   const instructed = '已有结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中';
-  await tools.make_html.execute({ conclusion: instructed }, exec());
+  await tools.html_dashboard_generate.execute({ conclusion: instructed }, exec());
   assert.equal(request.params.content, instructed);
 });
 
-test('make_html：英文界面下使用英文指令、描述与提示', async () => {
+test('html_dashboard_generate：英文界面下使用英文指令、描述与提示', async () => {
   await writeFile(tokenFile, 'test-token');
   let locale = 'en';
   const enTools = Object.fromEntries(
@@ -205,19 +205,19 @@ test('make_html：英文界面下使用英文指令、描述与提示', async ()
       data: { conversation_id: 'conv-en', message_id: 'msg-en' },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const value = await enTools.make_html.execute({ conclusion: 'Growth 28%' }, exec());
+  const value = await enTools.html_dashboard_generate.execute({ conclusion: 'Growth 28%' }, exec());
   assert.equal(request.params.model_id, '20210');
   assert.equal(request.params.thinking_enabled, false);
   assert.equal(
     request.params.content,
     'Growth 28%\n\nPlease generate an HTML page from this conclusion and write the artifact path into the conclusion.',
   );
-  assert.match(enTools.make_html.description, /Start HTML generation/);
-  assert.match(value.text, /Call poll/);
-  assert.doesNotMatch(value.text, /请调用 poll/);
+  assert.match(enTools.html_dashboard_generate.description, /Start HTML generation/);
+  assert.match(value.text, /Call html_dashboard_poll/);
+  assert.doesNotMatch(value.text, /请调用 html_dashboard_poll/);
 });
 
-test('poll：等待 HTML 生成完成并返回 Markdown 结论', async () => {
+test('html_dashboard_poll：等待 HTML 生成完成并返回 Markdown 结论', async () => {
   await writeFile(tokenFile, 'test-token');
   let pollCount = 0;
   fakeFetch = async (_url, init) => {
@@ -231,18 +231,18 @@ test('poll：等待 HTML 生成完成并返回 Markdown 结论', async () => {
     return new Response(JSON.stringify({ code: 0, data }), { headers: { 'content-type': 'application/json' } });
   };
   const pollArgs = { conversation_id: 'conv-1' };
-  const polled = await tools.poll.execute(pollArgs, exec());
+  const polled = await tools.html_dashboard_poll.execute(pollArgs, exec());
   assert.match(polled.text, /# HTML 看板结论/);
   assert.match(polled.text, /ai-chat\?conversation=conv-1/);
-  const meta = metaOf(tools.poll, pollArgs, polled);
+  const meta = metaOf(tools.html_dashboard_poll, pollArgs, polled);
   assert.equal(meta.kind, 'domery-poll');
   assert.equal(meta.status, 'complete');
   assert.equal(meta.attempts, 2);
   assert.equal(meta.content, '# HTML 看板结论\n| GMV | ¥1,000 |');
-  await assert.rejects(() => tools.poll.execute({ conversation_id: '  ' }, exec()), /conversation_id 是必填参数/);
+  await assert.rejects(() => tools.html_dashboard_poll.execute({ conversation_id: '  ' }, exec()), /conversation_id 是必填参数/);
 });
 
-test('fetch_artifact：只按结论定位 HTML 产物，返回数据平台查看链接且不下载', async () => {
+test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数据平台查看链接且不下载', async () => {
   await writeFile(tokenFile, 'test-token');
   const files = [
     { name: '旧报告.pptx', type: 'file', isLeaf: true, fileUrl: 'https://files.test/old.pptx' },
@@ -270,8 +270,8 @@ test('fetch_artifact：只按结论定位 HTML 产物，返回数据平台查看
       conclusion,
       artifact_type: 'html',
     };
-    const value = await tools.fetch_artifact.execute(args, exec());
-    const meta = metaOf(tools.fetch_artifact, args, value);
+    const value = await tools.html_dashboard_fetch_artifact.execute(args, exec());
+    const meta = metaOf(tools.html_dashboard_fetch_artifact, args, value);
     assert.equal(meta.kind, 'domery-artifact');
     assert.equal(meta.artifactType, 'html');
     assert.equal(meta.fileName, expected);
@@ -286,7 +286,7 @@ test('fetch_artifact：只按结论定位 HTML 产物，返回数据平台查看
   }
 });
 
-test('fetch_artifact：未找到 HTML 或传入非 html 类型时返回错误', async () => {
+test('html_dashboard_fetch_artifact：未找到 HTML 或传入非 html 类型时返回错误', async () => {
   await writeFile(tokenFile, 'test-token');
   fakeFetch = respond({
     code: 0,
@@ -297,17 +297,17 @@ test('fetch_artifact：未找到 HTML 或传入非 html 类型时返回错误', 
     conclusion: '产物：`/mnt/workspace/screenshot.png`',
     artifact_type: 'html',
   };
-  const value = await tools.fetch_artifact.execute(args, exec());
-  const meta = metaOf(tools.fetch_artifact, args, value);
+  const value = await tools.html_dashboard_fetch_artifact.execute(args, exec());
+  const meta = metaOf(tools.html_dashboard_fetch_artifact, args, value);
   assert.equal(meta.kind, 'domery-error');
   assert.match(value.text, /无法在会话产物中定位 HTML 产物/);
 
   await assert.rejects(
-    () => tools.fetch_artifact.execute({ ...args, artifact_type: 'ppt' }, exec()),
+    () => tools.html_dashboard_fetch_artifact.execute({ ...args, artifact_type: 'ppt' }, exec()),
     /artifact_type.*html/,
   );
   await assert.rejects(
-    () => tools.fetch_artifact.execute({ ...args, conclusion: '  ' }, exec()),
+    () => tools.html_dashboard_fetch_artifact.execute({ ...args, conclusion: '  ' }, exec()),
     /conclusion 是必填参数/,
   );
 });
@@ -316,10 +316,10 @@ test('401 返回结构化鉴权错误；参数错误抛异常', async () => {
   await writeFile(tokenFile, 'test-token');
   fakeFetch = respond({ message: 'unauthorized' }, 401);
   const args = { conclusion: '结论' };
-  const value = await tools.make_html.execute(args, exec());
+  const value = await tools.html_dashboard_generate.execute(args, exec());
   assert.match(value.text, /skills-token/);
-  const meta = metaOf(tools.make_html, args, value);
+  const meta = metaOf(tools.html_dashboard_generate, args, value);
   assert.equal(meta.kind, 'domery-error');
   assert.equal(meta.errorKind, 'auth');
-  await assert.rejects(() => tools.make_html.execute({ conclusion: '  ' }, exec()), /conclusion 是必填参数/);
+  await assert.rejects(() => tools.html_dashboard_generate.execute({ conclusion: '  ' }, exec()), /conclusion 是必填参数/);
 });

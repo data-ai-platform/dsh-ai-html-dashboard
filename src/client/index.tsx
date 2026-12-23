@@ -387,12 +387,12 @@ function makeView(
 }
 
 const VIEWS: { key: string; titleKey: string }[] = [
-  { key: 'set_token', titleKey: 'toolSetToken' },
-  { key: 'oauth_login', titleKey: 'toolOAuthLogin' },
-  { key: 'oauth_login_wait', titleKey: 'toolOAuthWait' },
-  { key: 'make_html', titleKey: 'toolMakeHtml' },
-  { key: 'poll', titleKey: 'toolPoll' },
-  { key: 'fetch_artifact', titleKey: 'toolFetchArtifact' },
+  { key: 'html_dashboard_set_token', titleKey: 'toolSetToken' },
+  { key: 'html_dashboard_oauth_login', titleKey: 'toolOAuthLogin' },
+  { key: 'html_dashboard_oauth_login_wait', titleKey: 'toolOAuthWait' },
+  { key: 'html_dashboard_generate', titleKey: 'toolMakeHtml' },
+  { key: 'html_dashboard_poll', titleKey: 'toolPoll' },
+  { key: 'html_dashboard_fetch_artifact', titleKey: 'toolFetchArtifact' },
 ];
 
 type ChatSnapshotLike = {

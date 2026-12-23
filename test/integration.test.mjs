@@ -8,7 +8,7 @@ const config = {
   oauthTokenUrl: 'https://example.test/oauth/token',
   oauthClientId: 'deepseek-harness',
   oauthScope: 'skills',
-  oauthRedirectUri: 'http://127.0.0.1:63164/domery/oauth/callback',
+  oauthRedirectUri: 'http://127.0.0.1:63164/ai-html-dashboard/oauth/callback',
   tokenPageUrl: 'https://domery.ai/skills-token',
   platformUrlPrefix: 'https://domery.ai/ai-chat?conversation=',
   tokenFile: '/tmp/domery-integration/token',
@@ -77,7 +77,7 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   apply(ctx, config);
 
   assert.deepEqual(state.tools.map((t) => t.name).sort(), [
-    'fetch_artifact', 'make_html', 'oauth_login', 'oauth_login_wait', 'poll', 'set_token',
+    'html_dashboard_fetch_artifact', 'html_dashboard_generate', 'html_dashboard_oauth_login', 'html_dashboard_oauth_login_wait', 'html_dashboard_poll', 'html_dashboard_set_token',
   ]);
   for (const tool of state.tools) {
     assert.equal(typeof tool.execute, 'function');
@@ -86,16 +86,16 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   }
 
   assert.equal(state.sections.length, 1);
-  assert.equal(state.sections[0].name, 'tool:domery');
+  assert.equal(state.sections[0].name, 'tool:domery-html');
   assert.equal(state.sections[0].order, 117);
   const prompt = state.sections[0].text;
   assert.match(prompt, /^## HTML 看板\n/);
   assert.doesNotMatch(prompt, /HTML 看板（数据平台）/);
-  assert.match(prompt, /make_html/);
-  assert.match(prompt, /poll/);
-  assert.match(prompt, /fetch_artifact/);
+  assert.match(prompt, /html_dashboard_generate/);
+  assert.match(prompt, /html_dashboard_poll/);
+  assert.match(prompt, /html_dashboard_fetch_artifact/);
   assert.match(prompt, /artifact_type="html"/);
-  assert.match(prompt, /oauth_login/);
+  assert.match(prompt, /html_dashboard_oauth_login/);
   assert.match(prompt, /data-report-html/);
   for (const removed of [
     'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files', 'US Equity', 'data-analysis',
@@ -111,11 +111,11 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   assert.equal(candidates[0].name, 'data-report-html');
   assert.equal(candidates[0].source, 'bundled');
   const skill = await provider.get(candidates[0], {});
-  assert.match(skill.content, /set_token/);
-  assert.match(skill.content, /poll/);
-  assert.match(skill.content, /oauth_login/);
-  assert.match(skill.content, /make_html/);
-  assert.match(skill.content, /fetch_artifact/);
+  assert.match(skill.content, /html_dashboard_set_token/);
+  assert.match(skill.content, /html_dashboard_poll/);
+  assert.match(skill.content, /html_dashboard_oauth_login/);
+  assert.match(skill.content, /html_dashboard_generate/);
+  assert.match(skill.content, /html_dashboard_fetch_artifact/);
   assert.match(skill.content, /skills-token/);
   for (const removed of [
     'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files',
@@ -196,8 +196,8 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；
   const { ctx, state } = fakeContextWithWebServices();
   apply(ctx, config);
 
-  assert.ok(state.routes.some((route) => route.path === '/domery/oauth/callback'));
-  const callbackRoute = state.routes.find((route) => route.path === '/domery/oauth/callback');
+  assert.ok(state.routes.some((route) => route.path === '/ai-html-dashboard/oauth/callback'));
+  const callbackRoute = state.routes.find((route) => route.path === '/ai-html-dashboard/oauth/callback');
   assert.equal(callbackRoute.auth, 'anonymous');
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/oauth/login'));
   assert.ok(state.fetchRoutes.some((route) => route.path === '/api/ai-html-dashboard/locale'));
@@ -225,7 +225,7 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；
   let nextCalled = false;
   await listener({
     headers: { host: '127.0.0.1:63164', 'sec-fetch-site': 'cross-site' },
-    url: '/domery/oauth/callback?code=probe&state=probe',
+    url: '/ai-html-dashboard/oauth/callback?code=probe&state=probe',
     method: 'GET',
   }, response, async () => { nextCalled = true; });
   assert.equal(nextCalled, false);
@@ -246,7 +246,7 @@ test('OAuth 回调在 WebServer 路由认证前被拦截，允许跨站跳转；
   nextCalled = false;
   await listener({
     headers: { host: 'evil.test' },
-    url: '/domery/oauth/callback?code=probe&state=probe',
+    url: '/ai-html-dashboard/oauth/callback?code=probe&state=probe',
     method: 'GET',
   }, {
     writeHead() {},

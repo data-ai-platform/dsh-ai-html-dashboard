@@ -4,9 +4,9 @@ Turn a data report conclusion into an HTML dashboard inside DeepSeek Harness. Th
 
 ## What it does
 
-- **Generate HTML from a conclusion**: `make_html` takes a data report conclusion (Markdown or plain text) and asks the data platform to generate an HTML page, appending the instruction and returning the conversation ID.
-- **Wait for generation**: `poll` waits for the HTML generation message to finish.
-- **Locate the HTML artifact**: `fetch_artifact` finds the generated HTML file from the generation conclusion and returns its artifact card and data platform link.
+- **Generate HTML from a conclusion**: `html_dashboard_generate` takes a data report conclusion (Markdown or plain text) and asks the data platform to generate an HTML page, appending the instruction and returning the conversation ID.
+- **Wait for generation**: `html_dashboard_poll` waits for the HTML generation message to finish.
+- **Locate the HTML artifact**: `html_dashboard_fetch_artifact` finds the generated HTML file from the generation conclusion and returns its artifact card and data platform link.
 - **Preview in DSH**: open the generated HTML in the sidebar from the artifact card; the plugin serves the same-origin preview.
 - **Sign in once**: use the data platform OAuth login (or save a personal token) before generating.
 
@@ -23,11 +23,11 @@ If you only have a question and no conclusion yet, get the conclusion from your 
 
 ## Workflow
 
-`make_html` → `poll` → `fetch_artifact` → view or edit on the data platform (or preview the HTML in DSH).
+`html_dashboard_generate` → `html_dashboard_poll` → `html_dashboard_fetch_artifact` → view or edit on the data platform (or preview the HTML in DSH).
 
 ## Sign in
 
-Sign in from the plugin page in DSH; the browser authorization is saved automatically. When it expires, the plugin page prompts you to sign in again. You can also save a personal token and let the assistant call `set_token`.
+Sign in from the plugin page in DSH; the browser authorization is saved automatically. When it expires, the plugin page prompts you to sign in again. You can also save a personal token and let the assistant call `html_dashboard_set_token`.
 
 ## Interface language
 

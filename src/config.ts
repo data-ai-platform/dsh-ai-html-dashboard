@@ -21,7 +21,7 @@ export const Config = z.object({
   platformUrlPrefix: z.string().default(PLATFORM_URL_PREFIX),
   tokenFile: z.string().default('~/.dsh/ai-html-dashboard/token'),
   pollIntervalMs: z.number().default(5000),
-  // 一次 poll 最长等待 30 分钟；HTML 生成在高峰期可能超过 10 分钟。
+  // 一次 html_dashboard_poll 最长等待 30 分钟；HTML 生成在高峰期可能超过 10 分钟。
   maxWaitMs: z.number().default(1800000),
   requestTimeoutMs: z.number().default(30000),
 });
