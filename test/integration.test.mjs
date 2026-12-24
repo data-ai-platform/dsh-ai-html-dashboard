@@ -77,7 +77,7 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   apply(ctx, config);
 
   assert.deepEqual(state.tools.map((t) => t.name).sort(), [
-    'html_dashboard_fetch_artifact', 'html_dashboard_generate', 'html_dashboard_oauth_login', 'html_dashboard_oauth_login_wait', 'html_dashboard_poll', 'html_dashboard_set_token',
+    'html_report_fetch_artifact', 'html_report_generate', 'html_report_oauth_login', 'html_report_oauth_login_wait', 'html_report_poll', 'html_report_set_token',
   ]);
   for (const tool of state.tools) {
     assert.equal(typeof tool.execute, 'function');
@@ -91,12 +91,12 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   const prompt = state.sections[0].text;
   assert.match(prompt, /^## 数据看板\n/);
   assert.doesNotMatch(prompt, /数据看板（数据平台）/);
-  assert.match(prompt, /html_dashboard_generate/);
-  assert.match(prompt, /html_dashboard_poll/);
-  assert.match(prompt, /html_dashboard_fetch_artifact/);
+  assert.match(prompt, /html_report_generate/);
+  assert.match(prompt, /html_report_poll/);
+  assert.match(prompt, /html_report_fetch_artifact/);
   assert.match(prompt, /artifact_type="html"/);
-  assert.match(prompt, /html_dashboard_oauth_login/);
-  assert.match(prompt, /data-report-html/);
+  assert.match(prompt, /html_report_oauth_login/);
+  assert.match(prompt, /data-report-html-standalone/);
   for (const removed of [
     'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files', 'US Equity', 'data-analysis',
   ]) {
@@ -108,14 +108,14 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   assert.equal(provider.name, 'ai-html-dashboard');
   const candidates = await provider.list({});
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].name, 'data-report-html');
+  assert.equal(candidates[0].name, 'data-report-html-standalone');
   assert.equal(candidates[0].source, 'bundled');
   const skill = await provider.get(candidates[0], {});
-  assert.match(skill.content, /html_dashboard_set_token/);
-  assert.match(skill.content, /html_dashboard_poll/);
-  assert.match(skill.content, /html_dashboard_oauth_login/);
-  assert.match(skill.content, /html_dashboard_generate/);
-  assert.match(skill.content, /html_dashboard_fetch_artifact/);
+  assert.match(skill.content, /html_report_set_token/);
+  assert.match(skill.content, /html_report_poll/);
+  assert.match(skill.content, /html_report_oauth_login/);
+  assert.match(skill.content, /html_report_generate/);
+  assert.match(skill.content, /html_report_fetch_artifact/);
   assert.match(skill.content, /skills-token/);
   for (const removed of [
     'list_repos', 'make_ppt', 'make_illustration_report', 'workspace_files',

@@ -388,12 +388,12 @@ function makeView(
 }
 
 const VIEWS: { key: string; titleKey: string }[] = [
-  { key: 'html_dashboard_set_token', titleKey: 'toolSetToken' },
-  { key: 'html_dashboard_oauth_login', titleKey: 'toolOAuthLogin' },
-  { key: 'html_dashboard_oauth_login_wait', titleKey: 'toolOAuthWait' },
-  { key: 'html_dashboard_generate', titleKey: 'toolMakeHtml' },
-  { key: 'html_dashboard_poll', titleKey: 'toolPoll' },
-  { key: 'html_dashboard_fetch_artifact', titleKey: 'toolFetchArtifact' },
+  { key: 'html_report_set_token', titleKey: 'toolSetToken' },
+  { key: 'html_report_oauth_login', titleKey: 'toolOAuthLogin' },
+  { key: 'html_report_oauth_login_wait', titleKey: 'toolOAuthWait' },
+  { key: 'html_report_generate', titleKey: 'toolMakeHtml' },
+  { key: 'html_report_poll', titleKey: 'toolPoll' },
+  { key: 'html_report_fetch_artifact', titleKey: 'toolFetchArtifact' },
 ];
 
 type ChatSnapshotLike = {
@@ -535,7 +535,7 @@ function artifactsOfTurn(
   snapshot: ChatSnapshotLike,
   turnNumber: number,
 ): ArtifactMeta[] {
-  const raws = allMetasOfKind(snapshot, turnNumber, 'domery-artifact', ['html_dashboard_fetch_artifact']);
+  const raws = allMetasOfKind(snapshot, turnNumber, 'domery-artifact', ['html_report_fetch_artifact']);
   const seen = new Set<string>();
   const items: ArtifactMeta[] = [];
   for (const raw of raws) {
@@ -1322,7 +1322,7 @@ async function reportStyleToHost(style: string): Promise<void> {
   }
 }
 
-/** 聊天输入框工具行里的「报告风格」选择器：选中值会随 html_dashboard_generate 拼进请求。 */
+/** 聊天输入框工具行里的「报告风格」选择器：选中值会随 html_report_generate 拼进请求。 */
 function ReportStyleSelect({ t }: { t: Translate }) {
   const [style, setStyle] = useState<string>(readStoredReportStyle);
 

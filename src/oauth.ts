@@ -365,12 +365,12 @@ export function createDomeryOAuth(
         status: 'none',
         authorizeUrl: '',
         redirectUri: '',
-        message: '当前没有进行中的授权，请先调用 html_dashboard_oauth_login。',
+        message: '当前没有进行中的授权，请先调用 html_report_oauth_login。',
       };
     }
     if ((active.status === 'pending' || active.status === 'exchanging') && active.expiresAt <= Date.now()) {
       active.status = 'expired';
-      active.message = '授权已过期，请重新调用 html_dashboard_oauth_login。';
+      active.message = '授权已过期，请重新调用 html_report_oauth_login。';
     }
     return {
       status: active.status === 'exchanging' ? 'pending' : active.status,

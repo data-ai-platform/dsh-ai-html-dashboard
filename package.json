@@ -57,15 +57,15 @@
   "dshx": {
     "contributes": {
       "tools": [
-        "html_dashboard_set_token",
-        "html_dashboard_oauth_login",
-        "html_dashboard_oauth_login_wait",
-        "html_dashboard_generate",
-        "html_dashboard_poll",
-        "html_dashboard_fetch_artifact"
+        "html_report_set_token",
+        "html_report_oauth_login",
+        "html_report_oauth_login_wait",
+        "html_report_generate",
+        "html_report_poll",
+        "html_report_fetch_artifact"
       ],
       "skills": [
-        "data-report-html"
+        "data-report-html-standalone"
       ]
     }
   },

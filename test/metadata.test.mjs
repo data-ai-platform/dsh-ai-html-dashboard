@@ -19,9 +19,9 @@ test('插件介绍：locale meta、详情文档与动图齐全', () => {
   assert.doesNotMatch(manifest.description, /PPT|插画/);
   assert.equal(manifest.description, readJson('locale/zh.json').meta.description);
   assert.deepEqual(manifest.dshx.contributes.tools, [
-    'html_dashboard_set_token', 'html_dashboard_oauth_login', 'html_dashboard_oauth_login_wait', 'html_dashboard_generate', 'html_dashboard_poll', 'html_dashboard_fetch_artifact',
+    'html_report_set_token', 'html_report_oauth_login', 'html_report_oauth_login_wait', 'html_report_generate', 'html_report_poll', 'html_report_fetch_artifact',
   ]);
-  assert.deepEqual(manifest.dshx.contributes.skills, ['data-report-html']);
+  assert.deepEqual(manifest.dshx.contributes.skills, ['data-report-html-standalone']);
 
   for (const [locale, detail] of [['zh', 'docs/DETAIL.zh.md'], ['en', 'docs/DETAIL.md']]) {
     const meta = readJson(`locale/${locale}.json`).meta;
@@ -110,7 +110,7 @@ test('客户端只注册 HTML 生成相关工具视图，不再有知识库列�
   ]) {
     assert.equal(source.includes(removed), false, `客户端不应再包含 ${removed}`);
   }
-  for (const kept of ['html_dashboard_set_token', 'html_dashboard_oauth_login', 'html_dashboard_oauth_login_wait', 'html_dashboard_generate', 'html_dashboard_poll', 'html_dashboard_fetch_artifact']) {
+  for (const kept of ['html_report_set_token', 'html_report_oauth_login', 'html_report_oauth_login_wait', 'html_report_generate', 'html_report_poll', 'html_report_fetch_artifact']) {
     assert.ok(source.includes(`key: '${kept}'`), `客户端应保留 ${kept} 的工具视图`);
   }
   assert.match(

@@ -74,7 +74,7 @@ function noToken(config: DomeryConfig): ToolValue {
   const file = expandHome(config.tokenFile);
   return output(
     { kind: 'domery-token', tokenFile: file, hasToken: false },
-    `还没有登录。请先调用 html_dashboard_oauth_login 发起 OAuth2 登录，或打开 ${config.tokenPageUrl} 复制 token，交给助手调用 html_dashboard_set_token 写入 ${file} 后重试。`,
+    `还没有登录。请先调用 html_report_oauth_login 发起 OAuth2 登录，或打开 ${config.tokenPageUrl} 复制 token，交给助手调用 html_report_set_token 写入 ${file} 后重试。`,
   );
 }
 
@@ -82,7 +82,7 @@ function describeError(error: unknown, config: DomeryConfig): string {
   if (error instanceof DomeryApiError) {
     switch (error.kind) {
       case 'auth':
-        return `鉴权失败（${error.message}）。请调用 html_dashboard_oauth_login 重新登录，或打开 ${config.tokenPageUrl} 重新取 token 后调用 html_dashboard_set_token 保存。`;
+        return `鉴权失败（${error.message}）。请调用 html_report_oauth_login 重新登录，或打开 ${config.tokenPageUrl} 重新取 token 后调用 html_report_set_token 保存。`;
       case 'auth-service':
         return `鉴权服务暂时不可用（${error.message}），与 token 无关，请稍后重试。`;
       case 'ssl':
@@ -145,7 +145,7 @@ function titleFor(meta: DomeryMeta): string {
 }
 
 function oauthLoginText(): string {
-  return '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 html_dashboard_oauth_login_wait 检查登录结果。';
+  return '已生成授权链接。请在下方卡片中点击「打开授权页面」完成授权，完成后调用 html_report_oauth_login_wait 检查登录结果。';
 }
 
 function oauthWaitText(result: OAuthLoginResult): string {
@@ -153,13 +153,13 @@ function oauthWaitText(result: OAuthLoginResult): string {
     case 'authorized':
       return '数据平台授权成功，token 已保存。可以继续调用数据平台工具。';
     case 'pending':
-      return '授权尚未完成。请让用户点击卡片中的「打开数据平台授权页面」完成授权，然后再调用 html_dashboard_oauth_login_wait。';
+      return '授权尚未完成。请让用户点击卡片中的「打开数据平台授权页面」完成授权，然后再调用 html_report_oauth_login_wait。';
     case 'failed':
-      return `数据平台授权失败：${result.message}。请重新调用 html_dashboard_oauth_login 发起授权。`;
+      return `数据平台授权失败：${result.message}。请重新调用 html_report_oauth_login 发起授权。`;
     case 'expired':
-      return '数据平台授权已过期，请重新调用 html_dashboard_oauth_login 发起授权。';
+      return '数据平台授权已过期，请重新调用 html_report_oauth_login 发起授权。';
     default:
-      return '当前没有进行中的数据平台授权，请先调用 html_dashboard_oauth_login。';
+      return '当前没有进行中的数据平台授权，请先调用 html_report_oauth_login。';
   }
 }
 
@@ -189,7 +189,7 @@ export function domeryTools(
   }, fetch, signal);
 
   const setToken = defineTool({
-    name: 'html_dashboard_set_token',
+    name: 'html_report_set_token',
     description: '保存数据平台 token。用户从数据平台 Token 页面复制 token 并交给助手时调用；后续所有数据平台工具都从该文件读取 token。参数 token 为用户给出的原始 token 字符串。',
     parameters: {
       token: { type: 'string', required: true, description: '用户从数据平台 Token 页面复制的 token' },
@@ -201,14 +201,14 @@ export function domeryTools(
     },
     async execute(args): Promise<ToolValue> {
       const token = args.token.trim();
-      if (!token) throw new Error('html_dashboard_set_token: token 是必填参数');
+      if (!token) throw new Error('html_report_set_token: token 是必填参数');
       const file = expandHome(config.tokenFile);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, token, { encoding: 'utf8', mode: 0o600 });
       await chmod(file, 0o600).catch(() => undefined);
       return output(
         { kind: 'domery-token', tokenFile: file, hasToken: true },
-        `Token 已写入 ${file}（权限 600）。接下来可以调用 html_dashboard_generate，把数据报告结论生成数据看板。`,
+        `Token 已写入 ${file}（权限 600）。接下来可以调用 html_report_generate，把数据报告结论生成数据看板。`,
       );
     },
     presentCall: () => ({ card: 'generic', title: '保存 Token', kind: 'other' }),
@@ -216,8 +216,8 @@ export function domeryTools(
   });
 
   const oauthLogin = defineTool({
-    name: 'html_dashboard_oauth_login',
-    description: '发起数据平台授权登录（公开客户端 + PKCE）。授权链接显示在卡片中；没有 token 或鉴权失败时调用。让用户在浏览器完成授权，再调用 html_dashboard_oauth_login_wait 获取结果。',
+    name: 'html_report_oauth_login',
+    description: '发起数据平台授权登录（公开客户端 + PKCE）。授权链接显示在卡片中；没有 token 或鉴权失败时调用。让用户在浏览器完成授权，再调用 html_report_oauth_login_wait 获取结果。',
     parameters: {},
     output: {
       schema: OUTPUT_SCHEMA,
@@ -237,7 +237,7 @@ export function domeryTools(
         };
         return output(meta, oauthLoginText());
       } catch (error) {
-        return errorOutput(error, config, 'html_dashboard_oauth_login');
+        return errorOutput(error, config, 'html_report_oauth_login');
       }
     },
     presentCall: () => ({ card: 'generic', title: '授权登录', kind: 'other' }),
@@ -245,7 +245,7 @@ export function domeryTools(
   });
 
   const oauthLoginWait = defineTool({
-    name: 'html_dashboard_oauth_login_wait',
+    name: 'html_report_oauth_login_wait',
     description: '等待并检查数据平台授权结果。用户完成浏览器授权后调用；授权成功会保存 token，随后可以继续调用其他数据平台工具。',
     parameters: {},
     output: {
@@ -266,7 +266,7 @@ export function domeryTools(
         };
         return output(meta, oauthWaitText(result));
       } catch (error) {
-        return errorOutput(error, config, 'html_dashboard_oauth_login_wait');
+        return errorOutput(error, config, 'html_report_oauth_login_wait');
       }
     },
     presentCall: () => ({ card: 'generic', title: '数据平台 · 检查授权', kind: 'fetch' }),
@@ -287,10 +287,10 @@ export function domeryTools(
   };
 
   const makeHtml = defineTool({
-    name: 'html_dashboard_generate',
+    name: 'html_report_generate',
     description: buildLocale === 'en'
-      ? `Start HTML generation on the data platform from a data report conclusion: appends "${instruction.en}" to the conclusion and calls new. Pass conclusion; optionally pass conversation_id to append the request to an existing analysis conversation. Returns conversation_id and message_id; then call html_dashboard_poll, and finally html_dashboard_fetch_artifact (artifact_type="html") to locate the HTML artifact and get its link. Never download the file.`
-      : `根据数据报告 / 分析结论在数据平台发起 HTML 生成：会在结论末尾追加「${instruction.zh}」并调用 new。传 conclusion；可选传原分析会话 conversation_id（在原会话中继续）。返回 conversation_id 和 message_id；接着用 html_dashboard_poll 等待完成，再用 html_dashboard_fetch_artifact（artifact_type="html"）定位 HTML 产物并给出数据平台查看链接，不下载文件。`,
+      ? `Start HTML generation on the data platform from a data report conclusion: appends "${instruction.en}" to the conclusion and calls new. Pass conclusion; optionally pass conversation_id to append the request to an existing analysis conversation. Returns conversation_id and message_id; then call html_report_poll, and finally html_report_fetch_artifact (artifact_type="html") to locate the HTML artifact and get its link. Never download the file.`
+      : `根据数据报告 / 分析结论在数据平台发起 HTML 生成：会在结论末尾追加「${instruction.zh}」并调用 new。传 conclusion；可选传原分析会话 conversation_id（在原会话中继续）。返回 conversation_id 和 message_id；接着用 html_report_poll 等待完成，再用 html_report_fetch_artifact（artifact_type="html"）定位 HTML 产物并给出数据平台查看链接，不下载文件。`,
     parameters: {
       conclusion: {
         type: 'string',
@@ -315,7 +315,7 @@ export function domeryTools(
       const locale = currentLocale();
       const conclusion = args.conclusion.trim();
       if (!conclusion) {
-        throw new Error(`html_dashboard_generate: ${locale === 'en' ? 'conclusion is required' : 'conclusion 是必填参数'}`);
+        throw new Error(`html_report_generate: ${locale === 'en' ? 'conclusion is required' : 'conclusion 是必填参数'}`);
       }
       const sourceConversationId = args.conversation_id?.trim() ?? '';
       const token = await readToken(config);
@@ -352,34 +352,34 @@ export function domeryTools(
           : '';
         const text = (locale === 'en'
           ? `HTML generation started: conversation_id=${conversationId}${messageId ? `, message_id=${messageId}` : ''}. `
-            + `Call html_dashboard_poll with conversation_id${messageId ? ' and message_id' : ''} until it finishes, `
-            + `then call html_dashboard_fetch_artifact with conversation_id, artifact_type="html" and the html_dashboard_poll conclusion to get the artifact card and the link. `
+            + `Call html_report_poll with conversation_id${messageId ? ' and message_id' : ''} until it finishes, `
+            + `then call html_report_fetch_artifact with conversation_id, artifact_type="html" and the html_report_poll conclusion to get the artifact card and the link. `
             + `Do not download the file, do not call present. View on the data platform: ${link}`
           : `已发起 HTML 生成，conversation_id=${conversationId}${messageId ? `，message_id=${messageId}` : ''}。`
-            + `请调用 html_dashboard_poll（传入 conversation_id${messageId ? ' 和 message_id' : ''}）等待完成，`
-            + `完成后调用 html_dashboard_fetch_artifact（传入 conversation_id、artifact_type="html" 和 html_dashboard_poll 返回的结论）获取产物卡片和数据平台查看链接。`
+            + `请调用 html_report_poll（传入 conversation_id${messageId ? ' 和 message_id' : ''}）等待完成，`
+            + `完成后调用 html_report_fetch_artifact（传入 conversation_id、artifact_type="html" 和 html_report_poll 返回的结论）获取产物卡片和数据平台查看链接。`
             + `不要下载文件，也不要调用 present。平台查看：${link}`) + styleNote;
         return output(meta, text);
       } catch (error) {
-        return errorOutput(error, config, 'html_dashboard_generate');
+        return errorOutput(error, config, 'html_report_generate');
       }
     },
     presentCall: () => ({ card: 'generic', title: '发起 HTML 生成', kind: 'fetch' }),
     presentResult: resultPresenter,
   });
 
-  const html_dashboard_poll = defineTool({
-    name: 'html_dashboard_poll',
-    description: '轮询数据平台 HTML 生成会话结果，直到对应的 system 消息 status 为 0 后返回生成结论。传入 html_dashboard_generate 返回的 conversation_id；如果工具返回了 message_id，建议一并传入，避免取到旧消息。单次调用默认最长等待 30 分钟（maxWaitMs=1800000），仍在处理时返回 pending 或 timeout，可再次调用继续等待。',
+  const html_report_poll = defineTool({
+    name: 'html_report_poll',
+    description: '轮询数据平台 HTML 生成会话结果，直到对应的 system 消息 status 为 0 后返回生成结论。传入 html_report_generate 返回的 conversation_id；如果工具返回了 message_id，建议一并传入，避免取到旧消息。单次调用默认最长等待 30 分钟（maxWaitMs=1800000），仍在处理时返回 pending 或 timeout，可再次调用继续等待。',
     parameters: {
       conversation_id: {
         type: 'string',
         required: true,
-        description: 'html_dashboard_generate 返回的 conversation_id',
+        description: 'html_report_generate 返回的 conversation_id',
       },
       message_id: {
         type: 'string',
-        description: '可选，html_dashboard_generate 返回的 message_id；传入后只等待这条消息',
+        description: '可选，html_report_generate 返回的 message_id；传入后只等待这条消息',
       },
     },
     output: {
@@ -389,7 +389,7 @@ export function domeryTools(
     },
     async execute(args, exec): Promise<ToolValue> {
       const conversationId = args.conversation_id.trim();
-      if (!conversationId) throw new Error('html_dashboard_poll: conversation_id 是必填参数');
+      if (!conversationId) throw new Error('html_report_poll: conversation_id 是必填参数');
       const expectedMessageId = args.message_id?.trim() || undefined;
       const token = await readToken(config);
       if (!token) return noToken(config);
@@ -440,7 +440,7 @@ export function domeryTools(
             attempts,
             waitedMs,
             message: `已等待 ${Math.round(waitedMs / 1000)} 秒，数据平台仍在处理。`,
-          }, `已等待 ${Math.round(waitedMs / 1000)} 秒仍在处理。再次调用 html_dashboard_poll 继续等待，或打开平台查看：${link}`);
+          }, `已等待 ${Math.round(waitedMs / 1000)} 秒仍在处理。再次调用 html_report_poll 继续等待，或打开平台查看：${link}`);
         }
         await sleep(Math.min(config.pollIntervalMs, config.maxWaitMs - waitedMs), exec.signal);
         if (exec.signal?.aborted) {
@@ -453,7 +453,7 @@ export function domeryTools(
             attempts,
             waitedMs: Date.now() - started,
             message: '轮询已中止',
-          }, `轮询已中止，可再次调用 html_dashboard_poll 继续等待。平台查看：${link}`);
+          }, `轮询已中止，可再次调用 html_report_poll 继续等待。平台查看：${link}`);
         }
       }
     },
@@ -462,18 +462,18 @@ export function domeryTools(
   });
 
   const fetchArtifact = defineTool({
-    name: 'html_dashboard_fetch_artifact',
-    description: '在 HTML 生成会话完成后定位 HTML 产物并返回数据平台查看链接：传 conversation_id、html_dashboard_poll 返回的结论和 artifact_type="html"。工具内部会读取数据平台会话产物列表，按结论中的产物路径找到对应的 HTML 文件，返回产物卡片和数据平台会话链接；不会下载文件，不要调用 present 或提供下载链接。',
+    name: 'html_report_fetch_artifact',
+    description: '在 HTML 生成会话完成后定位 HTML 产物并返回数据平台查看链接：传 conversation_id、html_report_poll 返回的结论和 artifact_type="html"。工具内部会读取数据平台会话产物列表，按结论中的产物路径找到对应的 HTML 文件，返回产物卡片和数据平台会话链接；不会下载文件，不要调用 present 或提供下载链接。',
     parameters: {
       conversation_id: {
         type: 'string',
         required: true,
-        description: 'html_dashboard_generate 返回的会话 ID',
+        description: 'html_report_generate 返回的会话 ID',
       },
       conclusion: {
         type: 'string',
         required: true,
-        description: 'html_dashboard_poll 返回的生成结论，用于匹配结论中写出的产物路径',
+        description: 'html_report_poll 返回的生成结论，用于匹配结论中写出的产物路径',
       },
       artifact_type: {
         type: 'string',
@@ -489,11 +489,11 @@ export function domeryTools(
     },
     async execute(args, exec): Promise<ToolValue> {
       const conversationId = args.conversation_id.trim();
-      if (!conversationId) throw new Error('html_dashboard_fetch_artifact: conversation_id 是必填参数');
+      if (!conversationId) throw new Error('html_report_fetch_artifact: conversation_id 是必填参数');
       const conclusion = args.conclusion.trim();
-      if (!conclusion) throw new Error('html_dashboard_fetch_artifact: conclusion 是必填参数');
+      if (!conclusion) throw new Error('html_report_fetch_artifact: conclusion 是必填参数');
       if (args.artifact_type !== 'html') {
-        throw new Error('html_dashboard_fetch_artifact: artifact_type 必须是 html');
+        throw new Error('html_report_fetch_artifact: artifact_type 必须是 html');
       }
       const token = await readToken(config);
       if (!token) return noToken(config);
@@ -506,7 +506,7 @@ export function domeryTools(
           return errorOutput(
             new Error('无法在会话产物中定位 HTML 产物：请确认结论里包含 HTML 产物路径，或产物已经生成'),
             config,
-            'html_dashboard_fetch_artifact',
+            'html_report_fetch_artifact',
           );
         }
 
@@ -556,7 +556,7 @@ export function domeryTools(
         }
         return output(meta, text);
       } catch (error) {
-        return errorOutput(error, config, 'html_dashboard_fetch_artifact');
+        return errorOutput(error, config, 'html_report_fetch_artifact');
       }
     },
     presentCall: () => ({ card: 'generic', title: '获取 HTML 产物', kind: 'fetch' }),
@@ -568,7 +568,7 @@ export function domeryTools(
     oauthLogin,
     oauthLoginWait,
     makeHtml,
-    html_dashboard_poll,
+    html_report_poll,
     fetchArtifact,
   ];
 }

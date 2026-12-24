@@ -212,7 +212,7 @@ test('domeryMetaFrom: 只解析 HTML 相关的 meta kind', () => {
   assert.equal(domeryMetaFrom({ kind: 'domery-datasource', repoId: 'r' }), undefined);
 
   assert.equal(domeryMetaFrom({ kind: 'domery-poll', status: 'complete', content: '# A' })?.content, '# A');
-  assert.equal(domeryMetaFrom({ kind: 'domery-error', tool: 'html_dashboard_generate', message: 'm', errorKind: 'auth' })?.errorKind, 'auth');
+  assert.equal(domeryMetaFrom({ kind: 'domery-error', tool: 'html_report_generate', message: 'm', errorKind: 'auth' })?.errorKind, 'auth');
   assert.equal(domeryMetaFrom(null), undefined);
 });
 
