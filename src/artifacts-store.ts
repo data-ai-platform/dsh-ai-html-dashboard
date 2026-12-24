@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-/** 一条已生成的 HTML 看板记录（用于左侧「HTML 看板」面板展示）。 */
+/** 一条已生成的数据看板记录（用于左侧「数据看板」面板展示）。 */
 export interface StoredHtmlArtifact {
   conversationId: string;
   fileName: string;
@@ -39,7 +39,7 @@ export function extractHtmlTitle(html: string): string {
 export function fallbackArtifactTitle(fileName: string): string {
   const base = fileName.replace(/^.*[\\/]/, '').replace(/\.(?:html?|HTML?)$/, '');
   const text = base.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return text.slice(0, MAX_TITLE_LENGTH) || 'HTML 看板';
+  return text.slice(0, MAX_TITLE_LENGTH) || '数据看板';
 }
 
 function expandHome(path: string): string {

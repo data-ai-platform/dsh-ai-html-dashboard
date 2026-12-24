@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "lib"
-PLUGIN_ID = "dsh-ai-html-dashboard"
+PLUGIN_ID = "dsh-ai-html-report"
 
 ALLOWED = (
     "react",

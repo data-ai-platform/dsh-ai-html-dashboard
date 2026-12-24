@@ -1129,7 +1129,7 @@ function artifactsTabStyle(isActive: boolean): CSSProperties {
   };
 }
 
-/** 左侧「HTML 看板」面板：顶部为「总览 + 每个产物一个 tab」，点开 tab 直接内嵌预览。 */
+/** 左侧「数据看板」面板：顶部为「总览 + 每个产物一个 tab」，点开 tab 直接内嵌预览。 */
 function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
   const active = usePanelInfo ? usePanelInfo((info) => info.activePanelId === PANEL_ID) : true;
   const [artifacts, setArtifacts] = useState<StoredArtifact[]>([]);
@@ -1487,7 +1487,7 @@ export function apply(ctx: ClientContext): void {
     (props) => <ReportStyleSelect t={props.t} />,
   ));
 
-  // 左侧「HTML 看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物；
+  // 左侧「数据看板」入口 + 中间主面板：列出本插件生成过的 HTML 产物；
   // 面板内的「预览」在面板里就地展开 iframe，不切换主面板。
   const mainSlots = ctx.slots as unknown as MainPanelSlots;
   mainSlots.inject('main', () => mainSlots.register(
@@ -1511,7 +1511,7 @@ export function apply(ctx: ClientContext): void {
   // 避免同一 package 在 plugins.bundle.config 上出现两个同优先级注册。
   const pluginConfigSlots = ctx.slots as unknown as PluginConfigSlots;
   pluginConfigSlots.inject('plugins.bundle.config', () => pluginConfigSlots.register(
-    { name: 'plugins.bundle.config', key: 'dsh-ai-html-dashboard', locale: LOCALE_NAMESPACE },
+    { name: 'plugins.bundle.config', key: 'dsh-ai-html-report', locale: LOCALE_NAMESPACE },
     (props) => <DomeryAccountSettings
       t={props.t}
       getLocaleId={() => {
@@ -1527,7 +1527,7 @@ export function apply(ctx: ClientContext): void {
   // 从列表或详情页启用插件后，未登录就给出登录入口；已登录会自动收起。
   const activationSlots = ctx.slots as unknown as PluginActivationSlots;
   activationSlots.inject('plugins.bundle.activation', () => activationSlots.register(
-    { name: 'plugins.bundle.activation', key: 'dsh-ai-html-dashboard', locale: LOCALE_NAMESPACE },
+    { name: 'plugins.bundle.activation', key: 'dsh-ai-html-report', locale: LOCALE_NAMESPACE },
     (props) => <DomeryLoginPrompt
       t={props.t}
       onDismiss={props.onDismiss}

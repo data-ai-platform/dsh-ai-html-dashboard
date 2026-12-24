@@ -1,4 +1,4 @@
-const PLUGIN_ID = 'dsh-ai-html-dashboard';
+const PLUGIN_ID = 'dsh-ai-html-report';
 const BASE_URL = (process.env.DOMERY_BASE_URL || 'https://domery.ai').replace(/\/+$/, '');
 const DEFINE = {
   'process.env.DOMERY_BASE_URL': JSON.stringify(BASE_URL),

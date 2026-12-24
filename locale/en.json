@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "AI HTML Dashboard",
-    "description": "Turn data report conclusions into HTML pages or dashboards, with preview in DSH and a link to view or edit on the data platform.",
+    "title": "AI HTML Report",
+    "description": "Turn data report conclusions into HTML reports, web pages, or dashboards, with preview in DSH and a link to view or edit the report on the data platform.",
     "detail": "docs/DETAIL.md"
   },
   "messages": {

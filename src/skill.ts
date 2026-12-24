@@ -10,7 +10,7 @@ const PROVIDER_NAME = 'ai-html-dashboard';
 const SKILL_NAME = 'data-report-html';
 const INVOCATION = { modelInvocable: true, userInvocable: true } as const;
 
-const DESCRIPTION = '用户要把数据报告或分析结论生成 HTML 看板 / HTML 页面，或提到将结论做成 html、预览或定位已生成的 HTML 产物时使用：按「准备结论 → html_dashboard_generate → html_dashboard_poll → html_dashboard_fetch_artifact」执行。本插件只做结论转 HTML，不负责查数、分析、PPT 或插画报告。';
+const DESCRIPTION = '用户要把数据报告或分析结论生成数据看板、HTML 页面，或提到将结论做成 html、预览或定位已生成的 HTML 产物时使用：按「准备结论 → html_dashboard_generate → html_dashboard_poll → html_dashboard_fetch_artifact」执行。本插件只做结论转 HTML，不负责查数、分析、PPT 或插画报告。';
 
 const CANDIDATES: SkillCandidate[] = [{
   name: SKILL_NAME,
@@ -28,7 +28,7 @@ const BODY = `# 数据报告结论生成 HTML
 
 ## 报告样式
 
-聊天输入框工具行里的「报告样式」选择器提供：科技蓝风、学术报告风、黑金商务风、数据看板风、漫画风、象牙白商务风、赛博朋克风（默认不指定）。用户选中后，插件会把它拼进 \`html_dashboard_generate\` 发给数据平台的指令里（如「请使用「科技蓝风」生成 HTML 看板」）；你不需要自己再拼，也不要在 \`conclusion\` 里改写样式。
+聊天输入框工具行里的「报告样式」选择器提供：科技蓝风、学术报告风、黑金商务风、数据看板风、漫画风、象牙白商务风、赛博朋克风（默认不指定）。用户选中后，插件会把它拼进 \`html_dashboard_generate\` 发给数据平台的指令里（如「请使用「科技蓝风」生成数据看板」）；你不需要自己再拼，也不要在 \`conclusion\` 里改写样式。
 
 ## 工作流
 

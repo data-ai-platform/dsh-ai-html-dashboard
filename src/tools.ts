@@ -208,7 +208,7 @@ export function domeryTools(
       await chmod(file, 0o600).catch(() => undefined);
       return output(
         { kind: 'domery-token', tokenFile: file, hasToken: true },
-        `Token 已写入 ${file}（权限 600）。接下来可以调用 html_dashboard_generate，把数据报告结论生成 HTML 看板。`,
+        `Token 已写入 ${file}（权限 600）。接下来可以调用 html_dashboard_generate，把数据报告结论生成数据看板。`,
       );
     },
     presentCall: () => ({ card: 'generic', title: '保存 Token', kind: 'other' }),
@@ -282,7 +282,7 @@ export function domeryTools(
   const styleInstruction = (style: string, locale: ToolLocale): string => {
     const label = reportStyleLabel(style, locale);
     return locale === 'zh'
-      ? `请使用「${label}」生成 HTML 看板。`
+      ? `请使用「${label}」生成数据看板。`
       : `Please use the "${label}" style for the HTML dashboard.`;
   };
 
@@ -542,7 +542,7 @@ export function domeryTools(
           }
         }
         if (!reportTitle) reportTitle = fallbackArtifactTitle(fileName);
-        // 记到左侧「HTML 看板」面板的列表里；记录失败不影响工具结果。
+        // 记到左侧「数据看板」面板的列表里；记录失败不影响工具结果。
         try {
           await recordArtifact(artifactsFileFor(config.tokenFile), {
             conversationId,

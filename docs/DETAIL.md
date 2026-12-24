@@ -1,1 +1,1 @@
-![Animated preview of the AI HTML Dashboard plugin](preview.gif)
+![Animated preview of the AI HTML Report plugin](preview.gif)

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE_NAME = "dsh-ai-html-dashboard"
+PACKAGE_NAME = "dsh-ai-html-report"
 
 
 def find_installed(profile: Path) -> list[Path]:

@@ -89,8 +89,8 @@ test('apply: 6 工具 + 1 SkillProvider + 1 系统提示段落，全部围绕 HT
   assert.equal(state.sections[0].name, 'tool:domery-html');
   assert.equal(state.sections[0].order, 117);
   const prompt = state.sections[0].text;
-  assert.match(prompt, /^## HTML 看板\n/);
-  assert.doesNotMatch(prompt, /HTML 看板（数据平台）/);
+  assert.match(prompt, /^## 数据看板\n/);
+  assert.doesNotMatch(prompt, /数据看板（数据平台）/);
   assert.match(prompt, /html_dashboard_generate/);
   assert.match(prompt, /html_dashboard_poll/);
   assert.match(prompt, /html_dashboard_fetch_artifact/);

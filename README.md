@@ -1,6 +1,6 @@
-# AI HTML Dashboard
+# AI HTML Report
 
-Turn a data report conclusion into an HTML dashboard inside DeepSeek Harness. This plugin only handles the conclusion → HTML step: no data analysis, knowledge base selection, PPT or illustration reports, or downloading analysis files.
+Turn a data report conclusion into an HTML report, web page, or dashboard inside DeepSeek Harness. This plugin only handles the conclusion → HTML step: no data analysis, knowledge base selection, PPT or illustration reports, or downloading analysis files.
 
 ## What it does
 
@@ -19,7 +19,7 @@ This plugin does not run analysis, list knowledge bases, generate PPT or illustr
 Give the plugin a conclusion and ask for HTML, for example:
 
 - “Generate an HTML dashboard from this data report conclusion: …”
-- “把上面这份经营分析结论做成一个 HTML 看板”
+- “把上面这份经营分析结论做成一个数据看板”
 
 If you only have a question and no conclusion yet, get the conclusion from your data analysis tool first, then use this plugin to turn it into HTML.
 
@@ -34,6 +34,10 @@ Sign in from the plugin page in DSH; the browser authorization is saved automati
 ## Interface language
 
 Follows the DSH interface language; Chinese and English are supported.
+
+## Compatibility
+
+This plugin registers the same `html_dashboard_*` tools, `data-report-html` skill, report-style selector, and `tool.call.toolview` slots as `dsh-ai-data-dashboard`. Enable only one of the two: if both are enabled, the client slot registry rejects the duplicate registration and the tool registry reports an invalid composition. `dsh-ai-data-dashboard` is the superset (it also provides the semantic-library, knowledge-item, and data-connection tools); enable this standalone plugin instead when you only need the HTML report workflow.
 
 ## Installation
 

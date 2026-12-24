@@ -229,18 +229,18 @@ test('html_dashboard_poll：等待 HTML 生成完成并返回 Markdown 结论', 
     pollCount += 1;
     const data = pollCount < 2
       ? [{ status: 1, content: '生成中' }]
-      : [{ status: 0, content: '# HTML 看板结论\n| GMV | ¥1,000 |' }];
+      : [{ status: 0, content: '#数据看板结论\n| GMV | ¥1,000 |' }];
     return new Response(JSON.stringify({ code: 0, data }), { headers: { 'content-type': 'application/json' } });
   };
   const pollArgs = { conversation_id: 'conv-1' };
   const polled = await tools.html_dashboard_poll.execute(pollArgs, exec());
-  assert.match(polled.text, /# HTML 看板结论/);
+  assert.match(polled.text, /#数据看板结论/);
   assert.match(polled.text, /ai-chat\?conversation=conv-1/);
   const meta = metaOf(tools.html_dashboard_poll, pollArgs, polled);
   assert.equal(meta.kind, 'domery-poll');
   assert.equal(meta.status, 'complete');
   assert.equal(meta.attempts, 2);
-  assert.equal(meta.content, '# HTML 看板结论\n| GMV | ¥1,000 |');
+  assert.equal(meta.content, '#数据看板结论\n| GMV | ¥1,000 |');
   await assert.rejects(() => tools.html_dashboard_poll.execute({ conversation_id: '  ' }, exec()), /conversation_id 是必填参数/);
 });
 
@@ -292,7 +292,7 @@ test('html_dashboard_fetch_artifact：只按结论定位 HTML 产物，返回数
     assert.doesNotMatch(value.text, /请调用 present/);
     assert.match(value.text, /数据平台/);
   }
-  // 成功定位的产物会登记到左侧「HTML 看板」面板的数据源里。
+  // 成功定位的产物会登记到左侧「数据看板」面板的数据源里。
   const stored = await readStoredArtifacts(artifactsFileFor(tokenFile));
   assert.ok(stored.some((item) => item.conversationId === 'conv-artifact' && item.fileName === 'report.html'));
   assert.equal(
@@ -395,7 +395,7 @@ test('html_dashboard_generate：把选中的报告风格拼进指令，默认不
   const value = await styled.html_dashboard_generate.execute({ conclusion: '结论' }, exec());
   assert.equal(
     request.params.content,
-    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「科技蓝风」生成 HTML 看板。',
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「科技蓝风」生成数据看板。',
   );
   assert.match(value.text, /报告样式：科技蓝风。/);
   assert.doesNotMatch(value.text, /styleTechBlue/);
@@ -404,7 +404,7 @@ test('html_dashboard_generate：把选中的报告风格拼进指令，默认不
   await styled.html_dashboard_generate.execute({ conclusion: '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中' }, exec());
   assert.equal(
     request.params.content,
-    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「赛博朋克风」生成 HTML 看板。',
+    '结论\n\n请使用这个结论生成html，并将产物的详细路径写到结论中\n\n请使用「赛博朋克风」生成数据看板。',
   );
 
   // 英文界面：风格指令为英文

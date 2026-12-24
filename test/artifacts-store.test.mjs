@@ -34,7 +34,7 @@ test('extractHtmlTitle / fallbackArtifactTitle：可读报告名', () => {
   assert.equal(extractHtmlTitle('<TITLE data-x="1">Quiet &lt;Report&gt;</TITLE>'), 'Quiet <Report>');
   assert.equal(fallbackArtifactTitle('mag7_2025_performance.html'), 'mag7 2025 performance');
   assert.equal(fallbackArtifactTitle('dir/my-report_final.HTM'), 'my report final');
-  assert.equal(fallbackArtifactTitle('.html'), 'HTML 看板');
+  assert.equal(fallbackArtifactTitle('.html'), '数据看板');
 });
 
 test('recordArtifact：title 落盘，缺失时用文件名兜底；旧记录读取时也补上兜底名', async () => {

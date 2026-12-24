@@ -130,7 +130,7 @@ test('客户端只注册 HTML 生成相关工具视图，不再有知识库列�
   assert.match(source, /function ArtifactsPanelIcon[\s\S]*?<svg[\s\S]*?<\/svg>/, '左侧栏入口必须有图标');
 });
 
-test('国际化字典包含左侧 HTML 看板面板的文案', () => {
+test('国际化字典包含左侧数据看板面板的文案', () => {
   for (const locale of ['zh', 'en']) {
     const messages = readJson(`locale/${locale}.json`).messages;
     for (const key of [
@@ -142,7 +142,7 @@ test('国际化字典包含左侧 HTML 看板面板的文案', () => {
       assert.ok(messages[key].length > 0, `${locale}.${key}`);
     }
   }
-  assert.equal(readJson('locale/zh.json').messages.panelLabel, 'HTML 看板');
+  assert.equal(readJson('locale/zh.json').messages.panelLabel, '数据看板');
   assert.equal(readJson('locale/zh.json').messages.artifactsTabOverview, '总览');
   // 左侧面板顶部是「总览 + 每个产物一个 tab」，点开 tab / 预览都在面板内就地加载 iframe，不切换主面板。
   const source = readFileSync(join(root, 'src/client/index.tsx'), 'utf8');
