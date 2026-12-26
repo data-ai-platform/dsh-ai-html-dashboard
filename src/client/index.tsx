@@ -103,6 +103,23 @@ const outlineButton: CSSProperties = {
   flex: 'none',
   whiteSpace: 'nowrap',
 };
+const primaryButton: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  height: 28,
+  padding: '0 12px',
+  border: 'none',
+  borderRadius: 'var(--dsw-radius-sm, 8px)',
+  background: 'var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary))',
+  color: 'var(--dsw-alias-label-primary-foreground, #fff)',
+  fontFamily: 'inherit',
+  fontSize: 12,
+  lineHeight: '18px',
+  fontWeight: 500,
+  textDecoration: 'none',
+  cursor: 'pointer',
+};
 
 function oauthTitle(status: DomeryOAuthStatus, t: Translate): string {
   switch (status) {
@@ -592,6 +609,147 @@ function artifactTargetFromTab(info: SidebarTabInfo): ArtifactPreviewTarget | un
   return { conversationId, artifactType: 'html', fileName };
 }
 
+type ArtifactPreviewState =
+  | { kind: 'loading' }
+  | { kind: 'ready' }
+  | { kind: 'auth' }
+  | { kind: 'error'; message: string };
+
+/**
+ * 先探测预览接口，再由同源 iframe 加载 HTML（保留服务端为产物设置的 CSP）：
+ * - 数据平台登录失效（401）时展示可重新登录的面板，而不是把“code=131202…”直接渲染成页面；
+ * - 重新登录成功后自动重试并加载原 HTML。
+ */
+function ArtifactPreviewFrame({ src, title, t }: { src: string; title: string; t: Translate }) {
+  const [state, setState] = useState<ArtifactPreviewState>({ kind: 'loading' });
+  const [reload, setReload] = useState(0);
+  const [login, setLogin] = useState<DomeryLoginState>();
+  const [loginError, setLoginError] = useState<LoginErrorState>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ kind: 'loading' });
+    const probeSrc = `${src}${src.includes('?') ? '&' : '?'}probe=1`;
+    void fetch(probeSrc, { signal: controller.signal, cache: 'no-store' })
+      .then(async (response) => {
+        if (response.status === 401) {
+          if (!controller.signal.aborted) setState({ kind: 'auth' });
+          return;
+        }
+        if (!response.ok) {
+          const detail = (await response.text().catch(() => '')).trim();
+          throw new Error(detail || `HTTP ${response.status}`);
+        }
+        if (controller.signal.aborted) return;
+        setState({ kind: 'ready' });
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setState({
+          kind: 'error',
+          message: reason instanceof Error ? reason.message : String(reason),
+        });
+      });
+    return () => controller.abort();
+  }, [src, reload]);
+
+  useEffect(() => {
+    if (state.kind !== 'auth') return undefined;
+    const controller = new AbortController();
+    setLoginError(undefined);
+    void domeryLoginApi('start', controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setLogin(result);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoginError(loginFailureState(reason, 'loginStartError'));
+      });
+    return () => controller.abort();
+  }, [state.kind]);
+
+  useEffect(() => {
+    if (state.kind !== 'auth') return undefined;
+    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      void domeryLoginApi('check', controller.signal)
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setLogin(result);
+          if (result.signedIn || result.status === 'signed_in') {
+            setLoginError(undefined);
+            setReload((value) => value + 1);
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [state.kind]);
+
+  if (state.kind === 'ready') {
+    return <iframe
+      title={title}
+      src={src}
+      sandbox="allow-scripts allow-popups allow-forms"
+      referrerPolicy="no-referrer"
+      style={{ flex: 1, width: '100%', height: '100%', minHeight: 0, border: 0, display: 'block', background: '#fff' }}
+    />;
+  }
+
+  if (state.kind === 'loading') {
+    return <div style={{ flex: 1, width: '100%', height: '100%', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...muted }}>
+      {t('previewLoading')}
+    </div>;
+  }
+
+  if (state.kind === 'error') {
+    return <div style={{ flex: 1, width: '100%', height: '100%', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div style={{ ...card, maxWidth: 460, textAlign: 'center' }}>
+        <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('previewLoadError')}</div>
+        <div style={{ ...muted, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{state.message}</div>
+        <button
+          type="button"
+          style={{ ...outlineButton, marginTop: 12 }}
+          onClick={() => setReload((value) => value + 1)}
+        >{t('previewRetry')}</button>
+      </div>
+    </div>;
+  }
+
+  const authorizeUrl = login?.authorizeUrl;
+  const errorText = loginErrorText(loginError, t);
+  const waiting = login?.status === 'pending';
+  return <div style={{ flex: 1, width: '100%', height: '100%', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+    <div style={{ ...card, maxWidth: 460, textAlign: 'center' }}>
+      <div style={{ fontWeight: 600, marginBottom: 6 }}>{t('previewAuthTitle')}</div>
+      <div style={{ ...muted, lineHeight: 1.7 }}>{t('previewAuthMessage')}</div>
+      {authorizeUrl && <div style={{ marginTop: 14 }}>
+        <a style={primaryButton} href={authorizeUrl} target="_blank" rel="noopener noreferrer">
+          {t('loginOpenAuthorize')}
+        </a>
+      </div>}
+      {!authorizeUrl && !errorText && <div style={{ ...muted, marginTop: 12 }}>
+        {t('loginStarting')}
+      </div>}
+      {waiting && <div style={{ ...muted, marginTop: 8 }}>{t('previewAuthWaiting')}</div>}
+      {errorText && <div style={{ marginTop: 8, color: 'var(--dsw-alias-state-error-primary, #dc2626)' }}>
+        {errorText}
+      </div>}
+      <div style={{ marginTop: 12 }}>
+        <button
+          type="button"
+          style={outlineButton}
+          onClick={() => setReload((value) => value + 1)}
+        >{t('previewRetry')}</button>
+      </div>
+    </div>
+  </div>;
+}
+
 function ArtifactTabBody({ useTabInfo, t }: SidebarTabProps) {
   const target = artifactTargetFromTab(useTabInfo());
 
@@ -620,12 +778,10 @@ function ArtifactTabBody({ useTabInfo, t }: SidebarTabProps) {
       <a style={outlineButton} href={platformUrl} target="_blank" rel="noreferrer">{t('artifactOpenInPlatform')}</a>
     </div>
     <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-      <iframe
-        title={target.fileName}
+      <ArtifactPreviewFrame
         src={htmlSrc}
-        sandbox="allow-scripts allow-popups allow-forms"
-        referrerPolicy="no-referrer"
-        style={{ width: '100%', height: '100%', border: 0, display: 'block', background: '#fff' }}
+        title={target.fileName}
+        t={t}
       />
     </div>
   </div>;
@@ -1232,13 +1388,11 @@ function ArtifactsPage({ t, usePanelInfo }: MainPanelProps) {
               {t('artifactOpenInPlatform')}
             </a>}
           </div>
-          <iframe
+          <ArtifactPreviewFrame
             key={artifactTabKey(current)}
-            title={artifactTitle(current)}
             src={`/api/ai-html-dashboard/artifact/html?conversationId=${encodeURIComponent(current.conversationId)}&fileName=${encodeURIComponent(current.fileName)}`}
-            sandbox="allow-scripts allow-popups allow-forms"
-            referrerPolicy="no-referrer"
-            style={{ flex: 1, width: '100%', minHeight: 0, border: 0, display: 'block', background: '#fff' }}
+            title={artifactTitle(current)}
+            t={t}
           />
         </div>
       ) : (

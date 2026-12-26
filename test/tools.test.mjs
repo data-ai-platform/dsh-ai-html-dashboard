@@ -193,6 +193,41 @@ test('html_report_generate：不传会话也能发起，重复调用不重复追
   assert.equal(request.params.content, instructed);
 });
 
+test('html_report_generate：主 token 失效时复用同账号其他插件的有效 token，并回写主 token', async () => {
+  const primary = join(dir, 'tools-expired-token');
+  const sibling = join(dir, 'tools-fresh-token');
+  await writeFile(primary, 'expired-tool-token');
+  await writeFile(sibling, 'fresh-tool-token');
+  const fallbackTools = Object.fromEntries(
+    domeryTools({
+      ...config,
+      tokenFile: primary,
+      tokenFallbackFiles: [sibling],
+    }).map((tool) => [tool.name, tool]),
+  );
+  const seen = [];
+  fakeFetch = async (_url, init) => {
+    const auth = String(init?.headers?.Authorization ?? '');
+    seen.push(auth);
+    if (auth === 'Bearer expired-tool-token') {
+      return new Response(JSON.stringify({
+        code: 131202,
+        message: 'Authentication token is invalid or expired',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    assert.equal(auth, 'Bearer fresh-tool-token');
+    return new Response(JSON.stringify({
+      code: 0,
+      data: { conversation_id: 'conv-fallback', message_id: 'msg-fallback' },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  const value = await fallbackTools.html_report_generate.execute({ conclusion: '结论' }, exec());
+  assert.match(value.text, /conversation_id=conv-fallback/);
+  assert.deepEqual(seen, ['Bearer expired-tool-token', 'Bearer fresh-tool-token']);
+  assert.equal((await readFile(primary, 'utf8')).trim(), 'fresh-tool-token');
+});
+
 test('html_report_generate：英文界面下使用英文指令、描述与提示', async () => {
   await writeFile(tokenFile, 'test-token');
   let locale = 'en';

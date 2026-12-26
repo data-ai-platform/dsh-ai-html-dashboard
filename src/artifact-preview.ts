@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { makeDomeryApi } from './api.ts';
+import { DomeryApiError, makeDomeryApi } from './api.ts';
 import type { DomeryConfig } from './config.ts';
+import { TokenMissingError, withTokenFallback } from './token-store.ts';
 import {
   basenameOfPath,
   normalizeWorkspaceFiles,
@@ -41,20 +39,6 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-function expandHome(path: string): string {
-  if (path === '~') return homedir();
-  if (path.startsWith('~/')) return join(homedir(), path.slice(2));
-  return resolve(path);
-}
-
-async function readToken(config: DomeryConfig): Promise<string> {
-  try {
-    return (await readFile(expandHome(config.tokenFile), 'utf8')).trim();
-  } catch {
-    return '';
-  }
-}
-
 function isHtmlFileName(name: string): boolean {
   const base = basenameOfPath(name).toLowerCase();
   return base.endsWith('.html') || base.endsWith('.htm');
@@ -77,14 +61,12 @@ async function loadHtmlBytes(
   fileName: string,
   signal: AbortSignal,
 ): Promise<Uint8Array> {
-  const token = await readToken(config);
-  if (!token) throw new Error('还没有登录，请先登录后重试。');
-  const api = makeDomeryApi({
+  // 主 token 失效时，尝试同账号其他 DSH 插件保存的同平台 token 并回写主 token。
+  const listed = await withTokenFallback(config, (token) => makeDomeryApi({
     apiUrl: config.apiUrl,
     token,
     timeoutMs: config.requestTimeoutMs,
-  }, fetch, signal);
-  const listed = await api.workspaceFiles(conversationId);
+  }, fetch, signal).workspaceFiles(conversationId));
   const files = normalizeWorkspaceFiles(listed);
   const file = pickFile(files, fileName);
   if (!file) throw new Error(`会话里没有找到 HTML 产物「${fileName}」。`);
@@ -110,6 +92,7 @@ export async function handleDomeryArtifactHtml(
   const query = new URL(request.url).searchParams;
   const conversationId = (query.get('conversationId') ?? '').trim();
   const fileName = (query.get('fileName') ?? '').trim();
+  const probe = query.get('probe') === '1';
   if (!conversationId || !fileName) {
     return jsonResponse(400, { error: 'invalid_request', message: '缺少产物会话或文件名。' });
   }
@@ -125,6 +108,8 @@ export async function handleDomeryArtifactHtml(
       cacheSet(htmlCache, key, text);
       return text;
     })());
+    // 前端先用 probe 确认登录与产物可用，再由同源 iframe 加载；iframe 命中上面的缓存。
+    if (probe) return jsonResponse(200, { ok: true });
     return new Response(html, {
       status: 200,
       headers: {
@@ -135,6 +120,13 @@ export async function handleDomeryArtifactHtml(
       },
     });
   } catch (error) {
+    if (error instanceof TokenMissingError || (error instanceof DomeryApiError && error.kind === 'auth')) {
+      // 浏览器侧据此展示“重新登录”而不是把平台错误文案直接塞进 iframe。
+      return jsonResponse(401, {
+        error: error instanceof TokenMissingError ? 'auth_required' : 'auth_expired',
+        message: '数据平台登录已失效，请重新登录后重试。',
+      });
+    }
     return new Response(error instanceof Error ? error.message : String(error), {
       status: 502,
       headers: { 'content-type': 'text/plain; charset=utf-8' },

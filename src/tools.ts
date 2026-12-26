@@ -1,10 +1,11 @@
 import { defineTool, type JsonValue, type ToolDefinition } from '@deepseek-ai/dsh-tools';
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DomeryApiError, makeDomeryApi } from './api.ts';
 import { artifactsFileFor, extractHtmlTitle, fallbackArtifactTitle, recordArtifact } from './artifacts-store.ts';
 import { normalizeReportStyle, reportStyleLabel } from './styles.ts';
+import { hasAnyToken, withTokenFallback } from './token-store.ts';
 import type { DomeryConfig } from './config.ts';
 import {
   createDomeryOAuth,
@@ -60,14 +61,6 @@ function expandHome(path: string): string {
   if (path === '~') return homedir();
   if (path.startsWith('~/')) return join(homedir(), path.slice(2));
   return resolve(path);
-}
-
-async function readToken(config: DomeryConfig): Promise<string> {
-  try {
-    return (await readFile(expandHome(config.tokenFile), 'utf8')).trim();
-  } catch {
-    return '';
-  }
 }
 
 function noToken(config: DomeryConfig): ToolValue {
@@ -318,8 +311,7 @@ export function domeryTools(
         throw new Error(`html_report_generate: ${locale === 'en' ? 'conclusion is required' : 'conclusion 是必填参数'}`);
       }
       const sourceConversationId = args.conversation_id?.trim() ?? '';
-      const token = await readToken(config);
-      if (!token) return noToken(config);
+      if (!(await hasAnyToken(config))) return noToken(config);
 
       const alreadyInstructed = conclusion.includes(instruction.zh)
         || conclusion.includes(instruction.en);
@@ -329,10 +321,10 @@ export function domeryTools(
       if (style) parts.push(styleInstruction(style, locale));
       const content = parts.join('\n\n');
       try {
-        const result = await apiFor(token, exec.signal).newConversation({
+        const result = await withTokenFallback(config, (token) => apiFor(token, exec.signal).newConversation({
           content,
           ...(sourceConversationId ? { conversation_id: sourceConversationId } : {}),
-        });
+        }));
         const conversationId = conversationIdFrom(result) || sourceConversationId;
         if (!conversationId) throw new Error('数据平台没有返回 conversation_id');
         const messageId = messageIdFrom(result);
@@ -391,17 +383,16 @@ export function domeryTools(
       const conversationId = args.conversation_id.trim();
       if (!conversationId) throw new Error('html_report_poll: conversation_id 是必填参数');
       const expectedMessageId = args.message_id?.trim() || undefined;
-      const token = await readToken(config);
-      if (!token) return noToken(config);
+      if (!(await hasAnyToken(config))) return noToken(config);
 
       const link = platformUrl(config.platformUrlPrefix, conversationId);
-      const api = apiFor(token, exec.signal);
       const started = Date.now();
       let attempts = 0;
       while (true) {
         attempts += 1;
         try {
-          const result = await api.listMessages(conversationId);
+          const result = await withTokenFallback(config, (token) =>
+            apiFor(token, exec.signal).listMessages(conversationId));
           const done = lastCompletedMessage(result, expectedMessageId);
           if (done) {
             return output({
@@ -495,11 +486,11 @@ export function domeryTools(
       if (args.artifact_type !== 'html') {
         throw new Error('html_report_fetch_artifact: artifact_type 必须是 html');
       }
-      const token = await readToken(config);
-      if (!token) return noToken(config);
+      if (!(await hasAnyToken(config))) return noToken(config);
 
       try {
-        const result = await apiFor(token, exec.signal).workspaceFiles(conversationId);
+        const result = await withTokenFallback(config, (token) =>
+          apiFor(token, exec.signal).workspaceFiles(conversationId));
         const files = normalizeWorkspaceFiles(result);
         const selected = selectArtifactFile(files, conclusion);
         if (!selected) {

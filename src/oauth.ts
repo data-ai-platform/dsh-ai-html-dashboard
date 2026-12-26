@@ -1,11 +1,13 @@
 /** 数据平台授权（授权码 + PKCE）登录流程。 */
 import { createHash, randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
 import { DomeryApiError } from './api.ts';
 import type { DomeryConfig } from './config.ts';
 import type { DomeryOAuthStatus } from './fragment.ts';
+import {
+  readTokenCandidates,
+  readTokenFile,
+  writeTokenFile,
+} from './token-store.ts';
 
 const DEFAULT_CALLBACK_PATH = '/ai-html-dashboard/oauth/callback';
 const ATTEMPT_TTL_MS = 10 * 60 * 1000;
@@ -136,12 +138,6 @@ export function codeChallenge(verifier: string): string {
   return createHash('sha256').update(verifier).digest('base64url');
 }
 
-function expandHome(path: string): string {
-  if (path === '~') return homedir();
-  if (path.startsWith('~/')) return join(homedir(), path.slice(2));
-  return resolve(path);
-}
-
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -188,21 +184,6 @@ function buildAuthorizeUrl(
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');
   return url.href;
-}
-
-async function writeTokenFile(path: string, token: string): Promise<void> {
-  const file = expandHome(path);
-  await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, token, { encoding: 'utf8', mode: 0o600 });
-  await chmod(file, 0o600);
-}
-
-async function readTokenFile(path: string): Promise<string> {
-  try {
-    return (await readFile(expandHome(path), 'utf8')).trim();
-  } catch {
-    return '';
-  }
 }
 
 type PageTone = 'success' | 'error';
@@ -597,6 +578,16 @@ export function createDomeryOAuth(
         // 启动/打开插件页时校验一次 token 是否真的还能用；失效则按“需重新登录”返回。
         const verdict = await inspectToken(token);
         if (verdict.verdict === 'invalid') {
+          // 其他同平台插件里可能有刚重新登录得到的新 token，优先复用它。
+          const fallback = (await readTokenCandidates(config))
+            .filter((candidate) => !candidate.primary);
+          for (const candidate of fallback) {
+            const fallbackVerdict = await inspectToken(candidate.token);
+            if (fallbackVerdict.verdict === 'valid') {
+              await writeTokenFile(config.tokenFile, candidate.token).catch(() => undefined);
+              return { signedIn: true, status: 'signed_in' };
+            }
+          }
           return {
             signedIn: false,
             status: 'expired',
@@ -605,6 +596,13 @@ export function createDomeryOAuth(
           };
         }
         return { signedIn: true, status: 'signed_in' };
+      }
+      for (const candidate of await readTokenCandidates(config)) {
+        const verdict = await inspectToken(candidate.token);
+        if (verdict.verdict === 'valid') {
+          await writeTokenFile(config.tokenFile, candidate.token).catch(() => undefined);
+          return { signedIn: true, status: 'signed_in' };
+        }
       }
       if (current.status === 'failed' || current.status === 'expired') {
         return {

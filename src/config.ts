@@ -20,6 +20,11 @@ export const Config = z.object({
   tokenPageUrl: z.string().default(TOKEN_PAGE_URL),
   platformUrlPrefix: z.string().default(PLATFORM_URL_PREFIX),
   tokenFile: z.string().default('~/.dsh/ai-html-dashboard/token'),
+  // 与同账号的其他 DSH 插件共存：再次登录会让旧 token 失效，主 token 失效时回退到这里的 token。
+  tokenFallbackFiles: z.array(z.string()).default([
+    '~/.dsh/ai-dashboard/token',
+    '~/.dsh/ai-visual-data-report/token',
+  ]),
   pollIntervalMs: z.number().default(5000),
   // 一次 html_report_poll 最长等待 30 分钟；HTML 生成在高峰期可能超过 10 分钟。
   maxWaitMs: z.number().default(1800000),
@@ -36,6 +41,7 @@ export interface DomeryConfig {
   tokenPageUrl: string;
   platformUrlPrefix: string;
   tokenFile: string;
+  tokenFallbackFiles?: string[];
   pollIntervalMs: number;
   maxWaitMs: number;
   requestTimeoutMs: number;

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { codeChallenge, createDomeryOAuth } from '../src/oauth.ts';
 import { handleDomeryOAuthApi } from '../src/oauth-api.ts';
+import { DomeryApiError } from '../src/api.ts';
 
 function testConfig(dir) {
   return {
@@ -38,6 +39,32 @@ test('PKCE S256: RFC 7636 测试向量', () => {
     codeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
     'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   );
+});
+
+test('OAuth2: 状态检查在主 token 失效时复用其他插件的有效 token', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'domery-oauth-fallback-test-'));
+  try {
+    const sibling = join(dir, 'sibling-token');
+    const config = { ...testConfig(dir), tokenFallbackFiles: [sibling] };
+    await writeFile(config.tokenFile, 'expired-token');
+    await writeFile(sibling, 'fresh-token');
+    const checked = [];
+    const oauth = createDomeryOAuth(config, {
+      verifyToken: async (token) => {
+        checked.push(token);
+        if (token === 'expired-token') {
+          throw new DomeryApiError('auth', 'code=131202, message=Authentication token is invalid or expired');
+        }
+      },
+    });
+    const pageState = await oauth.status();
+    assert.equal(pageState.signedIn, true);
+    assert.equal(pageState.status, 'signed_in');
+    assert.deepEqual(checked, ['expired-token', 'fresh-token']);
+    assert.equal((await readFile(config.tokenFile, 'utf8')).trim(), 'fresh-token');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('OAuth2: 授权链接、回调换 token、落盘与等待结果', async () => {
